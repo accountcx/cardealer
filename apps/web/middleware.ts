@@ -10,7 +10,7 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { getServerApiUrl } from '@cardealer/env';
-import { resolveRedirectChain, type RedirectLookupItem } from '@cardealer/core';
+import { resolveRedirectChain, isScannerProbeRequest, type RedirectLookupItem } from '@cardealer/core';
 
 // ============================================================================
 // 1. IN-MEMORY CACHE (HIGH-PERFORMANCE REDIRECT CACHE)
@@ -97,6 +97,12 @@ async function fetchRedirectFromApi(path: string): Promise<RedirectLookupItem | 
 
 export async function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
+
+  // Chặn sớm các request quét lỗ hổng (.env, .php, wp-*, header giả Next-Action)
+  // trước khi chạm vào Redirect API hoặc SSR catch-all route.
+  if (!pathname.startsWith('/_next') && isScannerProbeRequest(pathname, request.headers)) {
+    return new NextResponse(null, { status: 404 });
+  }
 
   // Bỏ qua trang chủ và các đường dẫn hệ thống nội bộ
   if (pathname === '/' || pathname.startsWith('/api') || pathname.startsWith('/_next')) {

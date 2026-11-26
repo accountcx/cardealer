@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
+import { isScannerProbeRequest } from '@cardealer/core';
 
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -11,6 +12,11 @@ export function middleware(request: NextRequest) {
     pathname.startsWith('/favicon.ico')
   ) {
     return NextResponse.next();
+  }
+
+  // Chặn sớm bot quét lỗ hổng (.env, .php, wp-*, header giả Next-Action)
+  if (isScannerProbeRequest(pathname, request.headers)) {
+    return new NextResponse(null, { status: 404 });
   }
 
   const token = request.cookies.get('admin_token')?.value;

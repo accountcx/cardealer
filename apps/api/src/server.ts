@@ -174,8 +174,6 @@ if (process.env.NODE_ENV !== 'test') {
       const health = await checkDatabaseHealth();
       if (health.ok) {
         console.log('✅ [CarDealer API] Kết nối Database thành công và sẵn sàng phục vụ!');
-        // Khởi động In-Process Auto Post Scheduler
-        await autoPostSchedulerService.init();
       } else {
         console.warn('⚠️ [CarDealer API] Không thể kết nối tới Database:', health.message);
       }
@@ -183,6 +181,8 @@ if (process.env.NODE_ENV !== 'test') {
       const msg = err instanceof Error ? err.message : String(err);
       console.error('💥 [CarDealer API] Lỗi kiểm tra kết nối DB:', msg);
     }
+    // Luôn khởi động In-Process Auto Post Scheduler (tự động retry nếu DB chưa sẵn sàng lúc boot)
+    await autoPostSchedulerService.init({ retryOnFailure: true });
   });
 
   const handleShutdown = () => {

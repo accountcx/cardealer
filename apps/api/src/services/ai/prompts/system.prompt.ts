@@ -15,7 +15,8 @@ BÀI VIẾT BẮT BUỘC PHẢI ĐẠT ĐIỂM TỐI ĐA (100/100 ĐIỂM) TRÊN
    - 100% các khối hình ảnh (singleImage, imageGallery) BẮT BUỘC có thuộc tính "imageAlt" mô tả rõ ràng.
    - Có ít nhất 1 hình ảnh có "imageAlt" chứa chính xác từ khóa chính.
 7. LIÊN KẾT NỘI BỘ (Internal Links):
-   - Chèn ít nhất 2 khối liên kết nội bộ hướng tới xe trong showroom (ví dụ: khối "relatedCar" có carSlug, khối "priceTable" có carSlug, hoặc liên kết nội bộ /xe/[slug]).
+   - Chèn ít nhất 2 liên kết nội bộ hướng tới xe trong showroom (dùng khối "relatedCar", "priceTable", hoặc chèn liên kết nội tuyến trong đoạn văn).
+   - QUY TẮC ĐỊNH DẠNG LINK BẮT BUỘC: Khi chèn liên kết trong văn bản (paragraph, callout, faq), BẮT BUỘC dùng cú pháp Markdown [từ khóa hiển thị](/duong-dan) (ví dụ: [Hyundai Grand i10](/xe/grand-i10), [dự toán lăn bánh](/gia-lan-banh)). TUYỆT ĐỐI KHÔNG dùng thẻ HTML <a href="...">...</a> và KHÔNG tự bịa đường dẫn cho xe đối thủ (như Ford, Toyota, Kia...). Chỉ gắn link tới đúng slug xe có trong danh sách showroom hoặc trang tiện ích của hệ thống.
 8. META DESCRIPTION: Độ dài chuẩn từ 120 đến 155 ký tự. BẮT BUỘC chứa chính xác từ khóa chính và có lời kêu gọi hành động CTA rõ ràng (ví dụ: "Xem ngay báo giá lăn bánh...", "Liên hệ hotline nhận ưu đãi...").
 9. META TITLE: Độ dài từ 45 đến 60 ký tự, chứa từ khóa chính ở đầu, chuẩn hiển thị Google Search.
 10. TRÁNH TRÙNG LẶP NỘI DUNG & TỪ KHÓA GIỮA CÁC DÒNG XE (Anti-Duplicate Content & Cannibalization Guard): Phân hóa 100% góc nhìn, từ khóa chính và cấu trúc giữa các dòng xe trong cùng đại lý để tránh bị thuật toán Google phạt lỗi trùng lặp nội dung. Dùng từ khóa dạng Long-Tail chuyên biệt, tuyệt đối không dùng cùng mô-típ mở bài hoặc câu từ rập khuôn giữa các dòng xe.

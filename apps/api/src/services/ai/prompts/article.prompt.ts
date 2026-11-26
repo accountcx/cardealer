@@ -18,18 +18,18 @@ export function buildFullArticlePrompt(
   if (effectiveCluster === 'comparison') {
     clusterLinkingGuidance = `8. QUY TẮC TOPIC CLUSTER: CỤM 1 - SO SÁNH XE ĐỐI THỦ (MOFU - INTERNAL LINKING & CONVERSION):
    - Đặt trọng tâm so sánh khách quan với đối thủ (trang bị, kích thước, mức tiêu hao nhiên liệu, chi phí lăn bánh).
-   - Bắt buộc chèn liên kết nội bộ hoặc khối callout dẫn về trang chi tiết xe tại "/xe/${carUrlSlug}" để người đọc xem bảng thông số kỹ thuật và hình ảnh thực tế.
+   - Bắt buộc chèn liên kết nội bộ dạng Markdown [tên xe hoặc cụm từ tự nhiên](/xe/${carUrlSlug}) (TUYỆT ĐỐI KHÔNG dùng thẻ HTML <a href="...">, KHÔNG gắn link tới xe đối thủ) hoặc khối callout dẫn về trang chi tiết xe để người đọc xem thông số và hình ảnh thực tế.
    - Bắt buộc có khối leadForm hoặc ctaButton kêu gọi "Đăng Ký Lái Thử & So Sánh Trực Tiếp Tại Showroom".`;
   } else if (effectiveCluster === 'finance_procedure') {
     clusterLinkingGuidance = `8. QUY TẮC TOPIC CLUSTER: CỤM 2 - THỦ TỤC & TÀI CHÍNH ĐỊA PHƯƠNG (BOFU - INTERNAL LINKING & CALCULATOR):
    - Hướng dẫn rõ ràng các bước thủ tục giấy tờ tại ${targetLocation} (nộp thuế trước bạ, thủ tục đăng ký bấm biển, đăng kiểm).
-   - Bắt buộc chèn liên kết nội bộ hoặc khối callout dẫn về công cụ tính giá lăn bánh & trả góp tự động tại "/gia-lan-banh" để khách hàng tự tính khoản vay và dự toán ngân sách.
+   - Bắt buộc chèn liên kết nội bộ dạng Markdown [công cụ tính giá lăn bánh](/gia-lan-banh) (TUYỆT ĐỐI KHÔNG dùng thẻ HTML <a href="...">) hoặc khối callout để khách hàng tự tính khoản vay và dự toán ngân sách.
    - Thêm khối callout hoặc faq giải đáp chi tiết về gói vay ngân hàng và duyệt hồ sơ nhanh 24h.`;
   } else {
     clusterLinkingGuidance = `8. QUY TẮC TOPIC CLUSTER: CỤM 3 - ĐÁNH GIÁ CHI TIẾT & CHI PHÍ NUÔI XE (E-E-A-T & OWNERSHIP):
    - Đưa ra đánh giá thực tế về mức tiêu hao nhiên liệu (đô thị vs đường trường), chi phí bảo dưỡng từng cấp độ (5.000km, 10.000km, 20.000km).
    - Nếu phân tích trang bị an toàn (SmartSense), gắn liền với bối cảnh giao thông thực tế tại ${targetLocation} (như cao tốc Diễn Châu - Bãi Vọt).
-   - Bắt buộc chèn liên kết nội bộ dẫn về trang chi tiết xe tại "/xe/${carUrlSlug}" và xưởng dịch vụ ủy quyền.`;
+   - Bắt buộc chèn liên kết nội bộ dạng Markdown [${targetCar}](/xe/${carUrlSlug}) (TUYỆT ĐỐI KHÔNG dùng thẻ HTML <a href="...">) dẫn về trang chi tiết xe và xưởng dịch vụ ủy quyền.`;
   }
 
   return `Hãy viết một BÀI VIẾT HOÀN CHỈNH TỪ A-Z ĐẠT ĐIỂM TUYỆT ĐỐI ĐỘNG CƠ SEO REAL-TIME (100/100 ĐIỂM) về chủ đề: "${prompt}".

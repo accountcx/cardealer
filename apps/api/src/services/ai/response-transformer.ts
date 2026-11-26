@@ -20,7 +20,7 @@ import type { TransformContext, ExistingCarArticleSummary } from './ai.types';
 
 export { checkTitleOrKeywordOverlap };
 import { extractAndParseJson, fallbackTextToFullArticle, cleanAndFormatTitle } from './json-parser';
-import { normalizeAndEnrichBlocks, createFallbackFaqBlock } from './block-normalizer';
+import { normalizeAndEnrichBlocks, createFallbackFaqBlock, convertHtmlLinksToMarkdown } from './block-normalizer';
 
 export { normalizeAndEnrichBlocks as enrichBlocksWithInventory } from './block-normalizer';
 
@@ -230,6 +230,7 @@ export function transformAiResponse(
         fullArticleObj = fallbackTextToFullArticle(aiContent, prompt, targetKeyword);
       }
 
+      fullArticleObj.summary = convertHtmlLinksToMarkdown(fullArticleObj.summary, availableCars);
       fullArticleObj.blocks = normalizeAndEnrichBlocks(fullArticleObj.blocks, availableCars, targetCar);
 
       resultData.fullArticle = fullArticleObj;
@@ -345,14 +346,14 @@ export function transformAiResponse(
         }
 
         const carContentObj: CarFullContentResult = {
-          moTaChung: String(carJson.moTaChung || ''),
+          moTaChung: convertHtmlLinksToMarkdown(String(carJson.moTaChung || ''), availableCars),
           promotionSummary: sanitizePromotionSummary(String(carJson.promotionSummary || '')),
           traTruocTu: calculatedPricing.traTruocTu || (typeof carJson.traTruocTu === 'number' ? carJson.traTruocTu : undefined),
           highlightFeatures: Array.isArray(carJson.highlightFeatures) ? carJson.highlightFeatures : [],
           article: articleObj
             ? {
                 title: cleanAndFormatTitle(String(articleObj.title || `Đánh Giá Xe ${targetCar}`), targetCar),
-                summary: String(articleObj.summary || ''),
+                summary: convertHtmlLinksToMarkdown(String(articleObj.summary || ''), availableCars),
                 focusKeyword: String(articleObj.focusKeyword || targetKeyword),
                 metaTitle: String(articleObj.metaTitle || articleObj.title || ''),
                 metaDescription: String(articleObj.metaDescription || articleObj.summary || ''),

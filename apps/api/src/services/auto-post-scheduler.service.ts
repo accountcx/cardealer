@@ -1,12 +1,13 @@
 import cron, { type ScheduledTask } from 'node-cron';
 import crypto from 'node:crypto';
 import { db, schema } from '@cardealer/database';
-import { eq, asc, desc } from 'drizzle-orm';
+import { eq, asc, and, lte } from 'drizzle-orm';
 import {
   slugifyVietnamese,
   calculateReadingTimeAndWordCount,
   parseClusterFromAngle,
   detectTopicCluster,
+  parseTextToTiptapContent,
 } from '@cardealer/core';
 import type { FullArticleBlock } from '@cardealer/types';
 import { aiService } from './ai/ai.service';
@@ -94,7 +95,7 @@ export function convertFullArticleBlocksToTiptap(blocks: FullArticleBlock[]): Re
       default:
         return {
           type: 'paragraph',
-          content: [{ type: 'text', text: b.content || '' }],
+          content: parseTextToTiptapContent(b.content || ''),
         };
     }
   });
@@ -105,12 +106,65 @@ export function convertFullArticleBlocksToTiptap(blocks: FullArticleBlock[]): Re
   };
 }
 
+const SCHEDULER_TIMEZONE = 'Asia/Ho_Chi_Minh';
+const DUE_CHECK_INTERVAL_MS = 60_000;
+const STARTUP_KICK_DELAY_MS = 5_000;
+const INIT_RETRY_BASE_MS = 10_000;
+const INIT_RETRY_MAX_MS = 60_000;
+const STALE_PROCESSING_TIMEOUT_MS = 15 * 60 * 1000;
+
 export class AutoPostSchedulerService {
   private currentJob: ScheduledTask | null = null;
+  private dueCheckTimer: NodeJS.Timeout | null = null;
+  private startupKickTimer: NodeJS.Timeout | null = null;
+  private initRetryTimer: NodeJS.Timeout | null = null;
+  private initRetryAttempts = 0;
   private isProcessing = false;
 
+  private clearTimers(): void {
+    if (this.currentJob) {
+      this.currentJob.stop();
+      this.currentJob = null;
+    }
+    if (this.dueCheckTimer) {
+      clearInterval(this.dueCheckTimer);
+      this.dueCheckTimer = null;
+    }
+    if (this.startupKickTimer) {
+      clearTimeout(this.startupKickTimer);
+      this.startupKickTimer = null;
+    }
+    if (this.initRetryTimer) {
+      clearTimeout(this.initRetryTimer);
+      this.initRetryTimer = null;
+    }
+  }
+
+  /**
+   * Khôi phục các bài viết bị kẹt ở trạng thái 'processing' quá lâu (ví dụ do server restart giữa chừng).
+   */
+  private async recoverStaleProcessingItems(): Promise<void> {
+    const staleCutoff = new Date(Date.now() - STALE_PROCESSING_TIMEOUT_MS);
+    const recovered = await db
+      .update(schema.contentPlanItems)
+      .set({ status: 'pending', updatedAt: new Date() })
+      .where(
+        and(
+          eq(schema.contentPlanItems.status, 'processing'),
+          lte(schema.contentPlanItems.updatedAt, staleCutoff)
+        )
+      )
+      .returning({ id: schema.contentPlanItems.id });
+
+    if (recovered.length > 0) {
+      console.warn(`[Scheduler] ♻️ Đã khôi phục ${recovered.length} bài viết bị kẹt ở trạng thái processing về pending.`);
+    }
+  }
+
   // 1. Khởi động Scheduler Service và nạp cấu hình từ DB
-  public async init(): Promise<void> {
+  public async init(options: { retryOnFailure?: boolean } = {}): Promise<void> {
+    this.clearTimers();
+
     try {
       let settings = await db.query.autoPostSettings.findFirst({
         where: eq(schema.autoPostSettings.id, 'default'),
@@ -129,38 +183,66 @@ export class AutoPostSchedulerService {
         settings = created;
       }
 
-      if (settings?.isEnabled && settings.cronExpression) {
-        if (cron.validate(settings.cronExpression)) {
-          this.currentJob = cron.schedule(settings.cronExpression, () => {
-            console.log(`[Scheduler] ⏰ Cron tick triggered at ${new Date().toISOString()}`);
-            void this.runAutoPostPipeline('cron');
-          });
-          console.log(`[Scheduler] 🟢 Scheduler started with cron: "${settings.cronExpression}"`);
+      this.initRetryAttempts = 0;
+
+      if (settings?.isEnabled) {
+        await this.recoverStaleProcessingItems();
+
+        // Worker kiểm tra hàng đợi mỗi phút để chạy đúng các bài đã đến hạn (scheduledAt <= now)
+        this.dueCheckTimer = setInterval(() => {
+          void this.checkDueQueueItems();
+        }, DUE_CHECK_INTERVAL_MS);
+
+        this.startupKickTimer = setTimeout(() => {
+          this.startupKickTimer = null;
+          void this.checkDueQueueItems();
+        }, STARTUP_KICK_DELAY_MS);
+
+        if (settings.cronExpression && cron.validate(settings.cronExpression)) {
+          this.currentJob = cron.schedule(
+            settings.cronExpression,
+            () => {
+              console.log(`[Scheduler] ⏰ Cron tick triggered at ${new Date().toISOString()}`);
+              void this.runAutoPostPipeline('cron', { source: 'cron_job' });
+            },
+            { timezone: SCHEDULER_TIMEZONE }
+          );
+          console.log(
+            `[Scheduler] 🟢 Scheduler started (cron: "${settings.cronExpression}", tz: ${SCHEDULER_TIMEZONE}, queue poll: ${DUE_CHECK_INTERVAL_MS / 1000}s)`
+          );
         } else {
-          console.warn(`[Scheduler] ⚠️ Cron expression không hợp lệ: "${settings.cronExpression}"`);
+          console.warn(
+            `[Scheduler] ⚠️ Cron expression không hợp lệ: "${settings.cronExpression}". Worker hàng đợi theo lịch vẫn đang chạy.`
+          );
         }
       } else {
         console.log('[Scheduler] ⏸️ Scheduler đang ở trạng thái TẮT.');
       }
     } catch (err: unknown) {
       console.error('[Scheduler] ❌ Lỗi khởi tạo AutoPostSchedulerService:', err);
+      if (options.retryOnFailure) {
+        this.initRetryAttempts += 1;
+        const delayMs = Math.min(INIT_RETRY_MAX_MS, INIT_RETRY_BASE_MS * this.initRetryAttempts);
+        console.warn(`[Scheduler] 🔄 Sẽ thử khởi tạo lại sau ${Math.round(delayMs / 1000)}s (lần ${this.initRetryAttempts})...`);
+        this.initRetryTimer = setTimeout(() => {
+          this.initRetryTimer = null;
+          void this.init({ retryOnFailure: true });
+        }, delayMs);
+      }
     }
   }
 
-  // 2. Reload lại Cron Task khi admin đổi cấu hình qua API
+  // 2. Reload lại Cron Task & Queue Poller khi admin đổi cấu hình qua API
   public async reload(): Promise<void> {
-    if (this.currentJob) {
-      this.currentJob.stop();
-      this.currentJob = null;
-    }
+    this.initRetryAttempts = 0;
     await this.init();
   }
 
   // 3. Dừng an toàn khi server shutdown
   public stop(): void {
-    if (this.currentJob) {
-      this.currentJob.stop();
-      this.currentJob = null;
+    const hadActiveTimers = Boolean(this.currentJob || this.dueCheckTimer || this.startupKickTimer || this.initRetryTimer);
+    this.clearTimers();
+    if (hadActiveTimers) {
       console.log('[Scheduler] 🛑 Scheduler stopped.');
     }
   }
@@ -169,20 +251,37 @@ export class AutoPostSchedulerService {
     return this.isProcessing;
   }
 
-  // 4. Pipeline Tự Động Viết Bài Hoàn Chỉnh (Áp dụng cho cả Cron và Run-Now)
-  public async runAutoPostPipeline(triggerType: 'cron' | 'manual_run_now'): Promise<{
+  /**
+   * Kiểm tra và thực thi 1 bài viết trong hàng đợi đã đến hạn (scheduledAt <= now).
+   */
+  public async checkDueQueueItems(): Promise<void> {
+    if (this.isProcessing) {
+      return;
+    }
+    await this.runAutoPostPipeline('cron', { source: 'due_poller' });
+  }
+
+  // 4. Pipeline Tự Động Viết Bài Hoàn Chỉnh (Áp dụng cho Queue Poller, Cron và Run-Now)
+  public async runAutoPostPipeline(
+    triggerType: 'cron' | 'manual_run_now',
+    options: { source?: 'due_poller' | 'cron_job' } = {}
+  ): Promise<{
     postId: string;
     title: string;
     slug: string;
     status: string;
     executionTimeMs: number;
   }> {
+    const source = options.source ?? (triggerType === 'cron' ? 'cron_job' : undefined);
+
     if (this.isProcessing) {
       const msg = 'Hệ thống đang trong quá trình sinh bài viết tự động khác, vui lòng đợi giây lát.';
       if (triggerType === 'manual_run_now') {
         throw new Error(msg);
       }
-      console.warn(`[Scheduler] ⚠️ Mutex lock active: ${msg}`);
+      if (source !== 'due_poller') {
+        console.warn(`[Scheduler] ⚠️ Mutex lock active: ${msg}`);
+      }
       return { postId: '', title: '', slug: '', status: 'skipped', executionTimeMs: 0 };
     }
 
@@ -196,15 +295,27 @@ export class AutoPostSchedulerService {
       });
 
       if (triggerType === 'cron' && (!settings || !settings.isEnabled)) {
-        console.log('[Scheduler] Scheduler bị tắt, hủy chạy tác vụ cron.');
+        if (source !== 'due_poller') {
+          console.log('[Scheduler] Scheduler bị tắt, hủy chạy tác vụ cron.');
+        }
         return { postId: '', title: '', slug: '', status: 'disabled', executionTimeMs: 0 };
       }
 
-      // Lấy 1 mục pending gần nhất từ hàng đợi
-      const foundPlan = await db.query.contentPlanItems.findFirst({
-        where: eq(schema.contentPlanItems.status, 'pending'),
-        orderBy: [asc(schema.contentPlanItems.scheduledAt), asc(schema.contentPlanItems.createdAt)],
-      });
+      const now = new Date();
+      // Khi chạy thủ công: lấy bài pending gần nhất. Khi chạy tự động: chỉ lấy bài đã đến hạn (scheduledAt <= now).
+      const foundPlan =
+        triggerType === 'manual_run_now'
+          ? await db.query.contentPlanItems.findFirst({
+              where: eq(schema.contentPlanItems.status, 'pending'),
+              orderBy: [asc(schema.contentPlanItems.scheduledAt), asc(schema.contentPlanItems.createdAt)],
+            })
+          : await db.query.contentPlanItems.findFirst({
+              where: and(
+                eq(schema.contentPlanItems.status, 'pending'),
+                lte(schema.contentPlanItems.scheduledAt, now)
+              ),
+              orderBy: [asc(schema.contentPlanItems.scheduledAt), asc(schema.contentPlanItems.createdAt)],
+            });
 
       let targetTitle = '';
       let targetKeyword = '';
@@ -225,7 +336,22 @@ export class AutoPostSchedulerService {
           .update(schema.contentPlanItems)
           .set({ status: 'processing', updatedAt: new Date() })
           .where(eq(schema.contentPlanItems.id, foundPlan.id));
+      } else if (source === 'due_poller') {
+        // Không có bài nào tới hạn tại thời điểm kiểm tra -> kết thúc êm
+        return { postId: '', title: '', slug: '', status: 'idle', executionTimeMs: 0 };
       } else {
+        if (triggerType === 'cron') {
+          // Nếu hàng đợi vẫn còn bài hẹn lịch trong tương lai -> chờ tới đúng scheduledAt, không sinh đề tài chen ngang
+          const futurePending = await db.query.contentPlanItems.findFirst({
+            where: eq(schema.contentPlanItems.status, 'pending'),
+            columns: { id: true, scheduledAt: true },
+          });
+          if (futurePending) {
+            console.log('[Scheduler] ⏭️ Hàng đợi đang có bài viết chờ tới lịch hẹn, bỏ qua lượt sinh đề tài tự động.');
+            return { postId: '', title: '', slug: '', status: 'skipped', executionTimeMs: 0 };
+          }
+        }
+
         // Hàng đợi rỗng: Tự động dùng AI Ideation để lấy 1 đề tài độc bản mới nhất
         console.log('[Scheduler] Hàng đợi rỗng, kích hoạt AI Ideation để tạo đề tài tự động...');
         const ideaResult = await aiService.generate({

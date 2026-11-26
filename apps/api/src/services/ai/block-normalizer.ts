@@ -1,5 +1,77 @@
 import type { FullArticleBlock, AiCarSummary } from '@cardealer/types';
 
+const SEGMENT_SLUGS = new Set(['sedan', 'suv', 'mpv', 'hatchback', 'ev']);
+const UNSAFE_PROTOCOL_RE = /^(?:javascript|data|vbscript):/i;
+
+function resolveKnownCarSlug(rawSlug: string, availableCars?: AiCarSummary[]): string | null {
+  if (!availableCars || availableCars.length === 0) return rawSlug;
+  const normalized = rawSlug.toLowerCase().trim();
+  const stripped = normalized.replace(/^hyundai-/, '');
+  const matched = availableCars.find((c) => {
+    const carSlug = c.slug.toLowerCase();
+    return carSlug === normalized || carSlug === stripped || `hyundai-${carSlug}` === normalized;
+  });
+  return matched ? matched.slug : null;
+}
+
+function sanitizeInternalHref(rawUrl: string, availableCars?: AiCarSummary[]): string | null {
+  const url = rawUrl.trim();
+  if (!url || UNSAFE_PROTOCOL_RE.test(url)) return null;
+
+  if (availableCars && availableCars.length > 0) {
+    const carMatch = url.match(/^\/xe\/([^/?#]+)(.*)$/);
+    if (carMatch) {
+      const resolved = resolveKnownCarSlug(carMatch[1], availableCars);
+      return resolved ? `/xe/${resolved}${carMatch[2]}` : null;
+    }
+
+    const segmentOrCarMatch = url.match(/^\/dong-xe\/([^/?#]+)(.*)$/);
+    if (segmentOrCarMatch) {
+      const slug = segmentOrCarMatch[1].toLowerCase();
+      if (SEGMENT_SLUGS.has(slug)) return url;
+      const resolved = resolveKnownCarSlug(slug, availableCars);
+      return resolved ? `/dong-xe/${resolved}${segmentOrCarMatch[2]}` : null;
+    }
+  }
+
+  return url;
+}
+
+/**
+ * Chuyển đổi mọi thẻ HTML `<a href="...">anchor</a>` trong text sang Markdown `[anchor](url)`,
+ * đồng thời loại bỏ link không an toàn hoặc link xe ảo không tồn tại trong showroom.
+ */
+export function convertHtmlLinksToMarkdown(text: string, availableCars?: AiCarSummary[]): string {
+  if (!text || typeof text !== 'string') return '';
+
+  // 1. Chuyển thẻ HTML <a ...href="...">...</a> thành Markdown [anchor](url) (hoặc plain text nếu link không hợp lệ)
+  const withMarkdownLinks = text.replace(
+    /<a\b[^>]*\bhref\s*=\s*(?:"([^"]*)"|'([^']*)')[^>]*>([\s\S]*?)<\/a>/gi,
+    (_match, doubleQuotedHref, singleQuotedHref, innerHtml) => {
+      const rawHref = String(doubleQuotedHref ?? singleQuotedHref ?? '').trim();
+      const cleanAnchor = String(innerHtml ?? '')
+        .replace(/<[^>]+>/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+      if (!cleanAnchor) return '';
+
+      const safeHref = sanitizeInternalHref(rawHref, availableCars);
+      return safeHref ? `[${cleanAnchor}](${safeHref})` : cleanAnchor;
+    }
+  );
+
+  // 2. Loại bỏ các link Markdown trỏ tới xe không có thật trong showroom (ví dụ [Ford Everest](/xe/ford-everest))
+  if (availableCars && availableCars.length > 0) {
+    return withMarkdownLinks.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (fullMatch, anchor, rawUrl) => {
+      const safeHref = sanitizeInternalHref(String(rawUrl), availableCars);
+      return safeHref ? `[${anchor}](${safeHref})` : String(anchor);
+    });
+  }
+
+  return withMarkdownLinks;
+}
+
 // WHY: Chuẩn hóa từng block bài viết trả về từ AI, chống runtime TypeError (undefined values) và bổ sung dữ liệu thực tế từ Showroom.
 export function normalizeArticleBlock(
   blk: FullArticleBlock,
@@ -8,6 +80,41 @@ export function normalizeArticleBlock(
 ): FullArticleBlock {
   if (!blk || typeof blk !== 'object') {
     return { type: 'paragraph', content: '' };
+  }
+
+  if (blk.type === 'paragraph') {
+    return {
+      ...blk,
+      content: convertHtmlLinksToMarkdown(blk.content || '', availableCars),
+    };
+  }
+
+  if (blk.type === 'heading') {
+    const cleanHeading = convertHtmlLinksToMarkdown(blk.content || '', availableCars).replace(
+      /\[([^\]]+)\]\([^)]+\)/g,
+      '$1'
+    );
+    return {
+      ...blk,
+      content: cleanHeading,
+    };
+  }
+
+  if (blk.type === 'callout') {
+    return {
+      ...blk,
+      content: convertHtmlLinksToMarkdown(blk.content || '', availableCars),
+    };
+  }
+
+  if (blk.type === 'faq' && Array.isArray(blk.faqs)) {
+    return {
+      ...blk,
+      faqs: blk.faqs.map((item) => ({
+        ...item,
+        answer: convertHtmlLinksToMarkdown(item.answer || '', availableCars),
+      })),
+    };
   }
 
   // 1. Chuẩn hóa khối specTable (Bảng so sánh thông số kỹ thuật)

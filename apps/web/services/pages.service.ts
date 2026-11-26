@@ -1,4 +1,5 @@
-import { apiClient } from '../lib/api-client';
+import { apiClient, AppError } from '../lib/api-client';
+import { isValidStaticPageSlug } from '@cardealer/core';
 import type { StaticPage } from '@cardealer/types';
 
 // WHY: Typed Service Layer truy xuất trang tĩnh công khai cho Storefront (apps/web).
@@ -27,6 +28,10 @@ export const pagesService = {
   },
 
   async getPageBySlug(slug: string): Promise<StaticPage | null> {
+    if (!isValidStaticPageSlug(slug)) {
+      return null;
+    }
+
     try {
       const response = await apiClient.get<StaticPage>(`/api/public/pages/${slug}`, undefined, {
         next: {
@@ -36,7 +41,10 @@ export const pagesService = {
       });
       return response || null;
     } catch (err: unknown) {
-      console.error('[DEBUG pagesService] Lỗi khi truy vấn trang tĩnh theo slug:', slug, err);
+      if (err instanceof AppError && err.statusCode === 404) {
+        return null;
+      }
+      console.warn('[pagesService] Lỗi khi truy vấn trang tĩnh theo slug:', slug, err);
       return null;
     }
   },
