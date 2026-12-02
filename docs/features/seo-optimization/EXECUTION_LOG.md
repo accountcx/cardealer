@@ -34,3 +34,19 @@
 * [x] `U-07`: Mở rộng Phân khúc Xe (Hatchback & Xe Điện) (Commit: `8884b18`)
 * [x] `U-08`: Programmatic Landing Page Dự toán lăn bánh theo mẫu xe (Commit: `b308557`)
 * [x] `U-09`: Review Schema & Local SEO Showroom (Commit: `963344c`)
+
+---
+
+## 3. Nhật Ký Nâng Cấp v2.0.0 — Khắc Phục GSC Coverage Drilldown (`2026-12-02`)
+
+Mục tiêu: Chuẩn hóa toàn bộ 29 URL bị Google Search Console xếp loại *"Trang thay thế có thẻ chính tắc thích hợp"*, sửa lỗi `apiClient` `INTERNAL_API_URL`, gỡ giới hạn 50 bài ở sitemap, tạo `/tin-tuc/danh-muc/[slug]`, khôi phục `/tra-gop` HTTP 200, và khắc phục lỗi CSR `Suspense fallback={null}` trên `/` & `/xe`.
+
+| Unit | File(s) | Mô tả thay đổi kỹ thuật |
+| :--- | :--- | :--- |
+| `U-10` | `packages/types/src/car.ts`, `apps/api/src/routes/{catalog,posts}.ts` | Bổ sung `updatedAt` vào `GET /api/cars`; thêm `updatedAt` & `postCount` vào `GET /api/posts/categories`; tạo endpoint `GET /api/posts/sitemap` trả toàn bộ bài viết `published` & `noIndex = false`. |
+| `U-11` | `apps/web/lib/api-client.ts`, `packages/core/src/seo/indexing-urls.ts`, `apps/web/lib/seo-redirects.ts` | Sửa singleton `apiClient` sử dụng `getServerApiUrl()` khi SSR và bổ sung `requestFull`/`getWithPagination`; tách pure SEO helpers (`findExactPublishedCarSlug`, `buildCalculatorRedirectTarget`, `resolveSegmentSlugFromEntries`, `isSelfCanonicalUrl`). |
+| `U-12` | `apps/web/app/gia-lan-banh/{page,[carSlug]/page}.tsx`, `apps/web/app/tra-gop/page.tsx`, `apps/web/components/calculator/*`, `apps/web/components/home/CarShowcaseCard.tsx`, `apps/web/app/xe/components/SmartCarCard.tsx`, `apps/web/app/xe/[carSlug]/components/*` | Xóa `app/tra-gop/route.ts`, xây `/tra-gop` HTTP 200 với Schema `WebApplication` + `BreadcrumbList`; chuẩn hóa toàn bộ internal links dự toán/trả góp về `/gia-lan-banh/[carSlug]` và `#tra-gop`; redirect 308 các URL query cũ (`?xe=`, `?model=`, `?tab=tra-gop`). |
+| `U-13` | `apps/web/services/posts.service.ts`, `apps/web/app/tin-tuc/{page,[slug]/page,components/NewsHubView}.tsx`, `apps/web/app/tin-tuc/danh-muc/[slug]/page.tsx`, `apps/admin/app/categories/*` | Xây route `/tin-tuc/danh-muc/[slug]` khớp JSON-LD Breadcrumb (404 khi không tồn tại, `noindex, follow` khi rỗng); redirect 308 `?category=`/`?chuyenMuc=`; đặt `noindex, follow` cho `?q=`/`?search=`; tôn trọng `post.noIndex` & `post.canonicalUrl`. |
+| `U-14` | `apps/web/middleware.ts`, `apps/web/app/layout.tsx`, `apps/web/app/page.tsx`, `apps/web/app/(main)/[slug]/page.tsx`, `apps/web/app/sitemap.ts`, `apps/web/public/robots.txt`, `apps/admin/app/settings/components/FooterSection.tsx` | Middleware 301 `/xe?kieuDang=...` sang `/dong-xe/[slug]`; gỡ `canonical: '/'` khỏi `RootLayout`; tự sinh self-canonical cho `(main)/[slug]`; bật `force-dynamic` cho `sitemap.ts` kèm lọc `noIndex`/external canonical; đồng bộ `Googlebot-Image` trong `robots.txt`. |
+| `U-15` | `apps/web/components/home/HomeFilterContext.tsx`, `apps/web/app/page.tsx`, `apps/web/app/xe/components/useCatalogFilters.ts`, `apps/web/app/xe/page.tsx` | Gỡ `useSearchParams()` + `<React.Suspense fallback={null}>` gây CSR bailout (`<!--$!-->`) để HTML SSR của `/` và `/xe` xuất đầy đủ thẻ `<article>` và internal links cho Googlebot. |
+| `U-16` | `packages/core/src/__tests__/seo-indexing-normalization.test.ts` | Thêm 10 unit + repository contract tests kiểm tra helpers, link sạch, routes, canonical, sitemap và quy tắc chống SSR bailout. |

@@ -191,30 +191,91 @@ export async function handlePostRoutes(
     }
   }
 
-  // 1.3. GET /api/posts/categories (Danh mục công khai cho Storefront)
+  // 1.3. GET /api/posts/categories (Danh mục công khai cho Storefront kèm số bài viết đã xuất bản)
   if (pathname === "/api/posts/categories" && method === "GET") {
     try {
-      const publicCategories = await db
-        .select({
-          id: schema.categories.id,
-          tenChuyenMuc: schema.categories.tenChuyenMuc,
-          slug: schema.categories.slug,
-          moTa: schema.categories.moTa,
-          sortOrder: schema.categories.sortOrder,
-        })
-        .from(schema.categories)
-        .orderBy(
-          asc(schema.categories.sortOrder),
-          desc(schema.categories.createdAt),
-        );
+      const [publicCategories, publishedCounts] = await Promise.all([
+        db
+          .select({
+            id: schema.categories.id,
+            tenChuyenMuc: schema.categories.tenChuyenMuc,
+            slug: schema.categories.slug,
+            moTa: schema.categories.moTa,
+            sortOrder: schema.categories.sortOrder,
+            updatedAt: schema.categories.updatedAt,
+          })
+          .from(schema.categories)
+          .orderBy(
+            asc(schema.categories.sortOrder),
+            desc(schema.categories.createdAt),
+          ),
+        db
+          .select({
+            categoryId: schema.posts.categoryId,
+            total: count(),
+          })
+          .from(schema.posts)
+          .where(
+            and(
+              eq(schema.posts.status, "published"),
+              eq(schema.posts.noIndex, false),
+            ),
+          )
+          .groupBy(schema.posts.categoryId),
+      ]);
 
-      sendJson(200, { success: true, data: publicCategories });
+      const countMap = new Map(
+        publishedCounts.map((row) => [row.categoryId, Number(row.total || 0)]),
+      );
+
+      const enrichedCategories = publicCategories.map((cat) => ({
+        ...cat,
+        postCount: countMap.get(cat.id) ?? 0,
+      }));
+
+      sendJson(200, { success: true, data: enrichedCategories });
       return true;
     } catch (err: unknown) {
       console.error("[Public Categories] Lỗi tải chuyên mục:", err);
       sendJson(500, {
         success: false,
         error: { code: "DB_ERROR", message: "Lỗi tải chuyên mục bài viết" },
+      });
+      return true;
+    }
+  }
+
+  // 1.3.5. GET /api/posts/sitemap (Toàn bộ bài viết đã xuất bản không bị noIndex để nạp Sitemap XML không giới hạn 50 bài)
+  if (pathname === "/api/posts/sitemap" && method === "GET") {
+    try {
+      const sitemapPosts = await db
+        .select({
+          id: schema.posts.id,
+          slug: schema.posts.slug,
+          canonicalUrl: schema.posts.canonicalUrl,
+          noIndex: schema.posts.noIndex,
+          publishedAt: schema.posts.publishedAt,
+          updatedAt: schema.posts.updatedAt,
+          createdAt: schema.posts.createdAt,
+        })
+        .from(schema.posts)
+        .where(
+          and(
+            eq(schema.posts.status, "published"),
+            eq(schema.posts.noIndex, false),
+          ),
+        )
+        .orderBy(
+          desc(sql`coalesce(${schema.posts.publishedAt}, ${schema.posts.createdAt})`),
+        );
+
+      sendJson(200, { success: true, data: sitemapPosts });
+      return true;
+    } catch (err: unknown) {
+      console.error("[Public Posts Sitemap] Lỗi tải danh sách bài viết sitemap:", err);
+      sendJson(500, {
+        success: false,
+        error: { code: "DB_ERROR", message: "Lỗi tải dữ liệu sitemap bài viết" },
       });
       return true;
     }
@@ -345,7 +406,11 @@ export async function handlePostRoutes(
   );
   if (publicSinglePostMatch && method === "GET") {
     const postSlug = publicSinglePostMatch[1];
-    if (postSlug !== "preview" && postSlug !== "categories") {
+    if (
+      postSlug !== "preview" &&
+      postSlug !== "categories" &&
+      postSlug !== "sitemap"
+    ) {
       try {
         const post = await db.query.posts.findFirst({
           where: and(

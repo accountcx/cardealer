@@ -188,7 +188,7 @@ export const SmartCarCard: React.FC<SmartCarCardProps> = ({ car }) => {
           variant="outline"
           className="h-11 px-3 rounded-xl border-slate-300 hover:bg-slate-100 text-slate-700 hover:text-slate-900 text-xs font-bold transition-all active:scale-95 motion-reduce:transition-none motion-reduce:transform-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:outline-none cursor-pointer flex items-center justify-center gap-1.5"
         >
-          <Link href={`/gia-lan-banh?xe=${car.slug}`}>
+          <Link href={`/gia-lan-banh/${car.slug}`}>
             <Calculator className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Dự Toán Lăn Bánh</span>
           </Link>

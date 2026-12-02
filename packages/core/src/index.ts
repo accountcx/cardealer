@@ -15,3 +15,4 @@ export * from './media/cloudinary';
 export * from './scheduler/cron-utils';
 export * from './seo/topic-clusters';
 export * from './seo/bot-guard';
+export * from './seo/indexing-urls';

@@ -1,7 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, useMemo, useCallback, useRef } from 'react';
-import { useSearchParams } from 'next/navigation';
+import React, { createContext, useContext, useState, useMemo, useCallback, useRef, useEffect } from 'react';
 import type { PriceRangeItem, BodyStyleItem } from '@cardealer/types';
 
 export interface FilterableCar {
@@ -55,14 +54,25 @@ export const HomeFilterProvider: React.FC<HomeFilterProviderProps> = ({
   priceRanges = [],
   bodyStyles = [],
 }) => {
-  const searchParams = useSearchParams();
+  const [selectedPrice, setSelectedPrice] = useState<string>('all');
+  const [selectedSegment, setSelectedSegment] = useState<string>('all');
 
-  // Đọc giá trị khởi tạo từ URL
-  const initialPrice = searchParams?.get('price') || 'all';
-  const initialSegment = searchParams?.get('segment') || 'all';
+  // Đồng bộ tham số filter từ URL sau mount để không kích hoạt CSR Suspense bailout khi SSR trang chủ
+  useEffect(() => {
+    const syncFromLocation = () => {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        setSelectedPrice(params.get('price') || 'all');
+        setSelectedSegment(params.get('segment') || 'all');
+      } catch {
+        // Ignored
+      }
+    };
 
-  const [selectedPrice, setSelectedPrice] = useState<string>(initialPrice);
-  const [selectedSegment, setSelectedSegment] = useState<string>(initialSegment);
+    syncFromLocation();
+    window.addEventListener('popstate', syncFromLocation);
+    return () => window.removeEventListener('popstate', syncFromLocation);
+  }, []);
   const [isFiltering, setIsFiltering] = useState<boolean>(false);
   const filterTimerRef = useRef<NodeJS.Timeout | null>(null);
 

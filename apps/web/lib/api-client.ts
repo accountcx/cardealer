@@ -88,7 +88,10 @@ export class HttpClient {
     return url.toString();
   }
 
-  public async request<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
+  public async requestFull<T>(
+    endpoint: string,
+    options: RequestOptions = {}
+  ): Promise<{ data: T; pagination?: { page: number; limit: number; totalItems: number; totalPages: number } }> {
     const { body, params, headers, ...restOptions } = options;
     const url = this.buildUrl(endpoint, params);
 
@@ -121,7 +124,7 @@ export class HttpClient {
       if (!response.ok) {
         throw new AppError(`Lỗi máy chủ (${response.status})`, 'SERVER_ERROR', response.status);
       }
-      return {} as T;
+      return { data: {} as T };
     }
 
     if (!response.ok || json?.success === false) {
@@ -135,7 +138,23 @@ export class HttpClient {
       throw new AppError(message, code, response.status, errorObj?.details);
     }
 
-    return (json?.data !== undefined ? json.data : json) as T;
+    return {
+      data: (json?.data !== undefined ? json.data : json) as T,
+      pagination: json?.pagination,
+    };
+  }
+
+  public async request<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
+    const res = await this.requestFull<T>(endpoint, options);
+    return res.data;
+  }
+
+  public getWithPagination<T>(
+    endpoint: string,
+    params?: Record<string, string | number | boolean | undefined>,
+    options?: RequestOptions
+  ) {
+    return this.requestFull<T>(endpoint, { ...options, method: 'GET', params });
   }
 
   public get<T>(endpoint: string, params?: Record<string, string | number | boolean | undefined>, options?: RequestOptions): Promise<T> {
@@ -155,4 +174,4 @@ export class HttpClient {
   }
 }
 
-export const apiClient = new HttpClient(clientEnv.NEXT_PUBLIC_API_URL);
+export const apiClient = new HttpClient();

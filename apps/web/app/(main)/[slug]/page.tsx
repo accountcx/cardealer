@@ -19,6 +19,8 @@ interface StaticPageCatchAllProps {
   }>;
 }
 
+export const revalidate = 60;
+
 // WHY: Sinh Dynamic Technical SEO Metadata tự động cho Googlebot (SSR Metadata Injection).
 // Tôn trọng triệt để thuộc tính noIndex, canonicalUrl và OpenGraph image từ CMS.
 export async function generateMetadata({ params }: StaticPageCatchAllProps): Promise<Metadata> {
@@ -40,14 +42,16 @@ export async function generateMetadata({ params }: StaticPageCatchAllProps): Pro
   const title = page.metaTitle || `${page.title} | ${brandName}`;
   const description = page.metaDescription || undefined;
   const images = page.ogImage ? [{ url: page.ogImage }] : [];
+  const canonicalUrl = page.canonicalUrl?.trim() || `/${slug}`;
 
   return {
     title,
     description,
-    alternates: page.canonicalUrl ? { canonical: page.canonicalUrl } : undefined,
+    alternates: { canonical: canonicalUrl },
     openGraph: {
       title,
       description,
+      url: canonicalUrl,
       type: 'website',
       images,
     },

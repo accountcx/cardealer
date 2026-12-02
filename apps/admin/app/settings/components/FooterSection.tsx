@@ -219,7 +219,7 @@ export const FooterSection = ({ initialData }: FooterSectionProps) => {
                   type="text"
                   value={link.url}
                   onChange={(e) => handleUpdateCol2Link(idx, 'url', e.target.value)}
-                  placeholder="/xe?kieuDang=..."
+                  placeholder="/dong-xe/suv"
                   className="flex-1 h-8 text-xs border-slate-700/70 bg-slate-900 text-white placeholder:text-slate-500"
                 />
                 <Button

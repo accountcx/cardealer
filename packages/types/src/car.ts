@@ -147,6 +147,7 @@ export interface CarCatalogItem {
   versionCount: number;
   isFeatured: boolean;
   status: CarStatus;
+  updatedAt?: string | Date;
   versions?: {
     id: string;
     tenPhienBan: string;

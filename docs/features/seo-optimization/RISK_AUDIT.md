@@ -1,8 +1,8 @@
 # 🛡️ RISK AUDIT: Technical SEO & Blast Radius Assessment
 
 > **Module:** `seo-optimization`  
-> **Phiên bản:** `v1.0.0`  
-> **Tài liệu tham chiếu:** [FLOW.md](./FLOW.md) | [SCHEMA.md](./SCHEMA.md) | [API_SPEC.md](./API_SPEC.md)
+> **Phiên bản:** `v2.0.0`  
+> **Tài liệu tham chiếu:** [FLOW.md](./FLOW.md) | [SCHEMA.md](./SCHEMA.md) | [API_SPEC.md](./API_SPEC.md) | [GSC_COVERAGE_REMEDIATION_2026_12.md](./GSC_COVERAGE_REMEDIATION_2026_12.md)
 
 ---
 
@@ -21,12 +21,14 @@
 
 1. **Bất biến 1 — Bounded Execution & ReDoS Defense:**
    * Mọi hàm regex chuẩn hóa slug hoặc bóc tách URL (ví dụ trong `sanitizePromotionSummary` hoặc `cleanAuthorFullName`) phải là Bounded Regex đơn giản $O(n)$, tuyệt đối không có lồng lặp đa thức (`(a+)+`) gây treo CPU Edge/Node Server.
-2. **Bất biến 2 — Canonical Immutability (Bảo Toàn Canonical Tuyệt Đối):**
-   * Mọi trang Storefront bắt buộc phải có thẻ Canonical tự thân (Self-Referencing Canonical) trỏ về URL sạch nguyên bản, loại bỏ 100% query parameters tiếp thị (`?utm_...`, `?fbclid=...`, `?tab=...`, `?xe=...`).
-3. **Bất biến 3 — Zero Soft-404 Invariant:**
-   * Mọi yêu cầu truy cập slug không tồn tại (xe đã xóa, chuyên mục không có) bắt buộc phải trả về mã trạng thái HTTP 404 thực thể thông qua `notFound()`, kèm thẻ `robots: { index: false, follow: true }`. Tuyệt đối cấm trả về HTTP 200 cho trang báo lỗi.
+2. **Bất biến 2 — Canonical Immutability & Hierarchical Inheritance Safety:**
+   * Tuyệt đối không đặt `alternates.canonical: '/'` ở `RootLayout` (`app/layout.tsx`). Mọi trang Storefront độc lập tự khai báo self-canonical sạch; `/tin-tuc/[slug]` và `(main)/[slug]` tôn trọng `canonicalUrl` & `noIndex` từ CMS; URL điều hướng query cũ (`?xe=`, `?model=`, `?tab=tra-gop`, `?chuyenMuc=`, `?category=`, `?kieuDang=`) phải redirect vĩnh viễn (`301`/`308`).
+3. **Bất biến 3 — Zero Soft-404 & Search/Empty NoIndex Invariant:**
+   * Mọi slug không tồn tại (xe, chuyên mục `/tin-tuc/danh-muc/[slug]`, trang tĩnh) trả về HTTP 404 qua `notFound()`. Trang tìm kiếm nội bộ `/tin-tuc?q=`/`?search=` và chuyên mục rỗng đã xác nhận từ API trả về `robots: { index: false, follow: true }`.
 4. **Bất biến 4 — Fail-Closed Secret Validation:**
    * Endpoint `POST /api/revalidate` bắt buộc từ chối ngay lập tức (HTTP 401) nếu thiếu Secret Token hoặc Secret Token rỗng/không khớp chuỗi cấu hình bí mật trong biến môi trường.
+5. **Bất biến 5 — SSR Full Crawlability (Zero Suspense CSR Bailout):**
+   * Trang chủ (`/`) và Danh mục xe (`/xe`) không được dùng `useSearchParams()` bên trong `<React.Suspense fallback={null}>`, đảm bảo 100% thẻ `<article>` và clean links (`/xe/[slug]`, `/gia-lan-banh/[slug]`, `/dong-xe/[slug]`) xuất hiện trong HTML SSR thô mà không có marker `<!--$!-->`.
 
 ---
 

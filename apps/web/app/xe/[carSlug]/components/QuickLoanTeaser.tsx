@@ -48,7 +48,10 @@ export function QuickLoanTeaser({
   }, [carPrice, loanPercent, loanYears]);
 
   const targetCalculatorUrl =
-    calculatorUrl || `/gia-lan-banh?tab=tra-gop&xe=${carSlug}&phien-ban=${versionSlug}`;
+    calculatorUrl ||
+    (versionSlug
+      ? `/gia-lan-banh/${carSlug}#tra-gop&phien-ban=${encodeURIComponent(versionSlug)}`
+      : `/gia-lan-banh/${carSlug}#tra-gop`);
 
   if (!calculation) return null;
 

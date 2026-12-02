@@ -1,8 +1,8 @@
 # 🎨 FRONTEND INTEGRATION GUIDE: SEO & UI Architecture
 
 > **Module:** `seo-optimization`  
-> **Phiên bản:** `v1.0.0`  
-> **Tài liệu tham chiếu:** [FLOW.md](./FLOW.md) | [SCHEMA.md](./SCHEMA.md) | [API_SPEC.md](./API_SPEC.md)
+> **Phiên bản:** `v2.0.0` (Cập nhật GSC Coverage Normalization `2026-12-02`)  
+> **Tài liệu tham chiếu:** [FLOW.md](./FLOW.md) | [SCHEMA.md](./SCHEMA.md) | [API_SPEC.md](./API_SPEC.md) | [GSC_COVERAGE_REMEDIATION_2026_12.md](./GSC_COVERAGE_REMEDIATION_2026_12.md)
 
 ---
 
@@ -10,15 +10,17 @@
 
 ```
 Storefront Header & Footer
-  ├── / (Trang chủ có Fallback H1)
-  ├── /xe (Danh mục xe cố định Canonical)
+  ├── / (Trang chủ SSR đầy đủ + Fallback H1, self-canonical '/')
+  ├── /xe (Danh mục xe SSR đầy đủ card & link, self-canonical '/xe'; ?kieuDang= -> 301 /dong-xe/[slug])
   │     └── /xe/[carSlug] (Chi tiết xe + Breadcrumbs + Related Cars)
   ├── /dong-xe/[slug] (Phân khúc: sedan, suv, mpv, hatchback, xe-dien)
-  ├── /gia-lan-banh (Dự toán chung)
-  │     └── /gia-lan-banh/[carSlug] (Landing Page dự toán theo từng mẫu xe)
-  ├── /tra-gop (Landing Page tư vấn ngân hàng & ước tính trả trước)
-  └── /tin-tuc (Hub tin tức có ảnh next/image đạt chuẩn LCP < 1.8s)
-        └── /tin-tuc/[slug] (Chi tiết bài viết + StickyToc + EeatAuthorBox)
+  ├── /gia-lan-banh (Dự toán chung + danh sách ModelCalculatorLinks; ?xe=/model= -> 308 /gia-lan-banh/[carSlug])
+  │     └── /gia-lan-banh/[carSlug] (Landing Page dự toán theo từng mẫu xe + #tra-gop)
+  ├── /tra-gop (Landing Page HTTP 200 tư vấn ngân hàng & ước tính trả trước)
+  ├── /[slug] (Trang tĩnh CMS: tự sinh self-canonical '/[slug]' hoặc page.canonicalUrl)
+  └── /tin-tuc (Hub tin tức; ?category=/chuyenMuc= -> 308 /tin-tuc/danh-muc/[slug]; ?q= -> noindex, follow)
+        ├── /tin-tuc/danh-muc/[slug] (Chuyên mục tin tức sạch khớp JSON-LD Breadcrumb; unknown -> 404; empty -> noindex)
+        └── /tin-tuc/[slug] (Chi tiết bài viết + StickyToc + EeatAuthorBox; tôn trọng post.noIndex & post.canonicalUrl)
 ```
 
 ---

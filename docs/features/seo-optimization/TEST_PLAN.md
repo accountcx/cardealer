@@ -1,8 +1,8 @@
 # 🧪 TEST PLAN: Machine-Verifiable SEO Quality Assurance
 
 > **Module:** `seo-optimization`  
-> **Phiên bản:** `v1.0.0`  
-> **Tài liệu tham chiếu:** [RISK_AUDIT.md](./RISK_AUDIT.md) | [BACKLOG.md](./BACKLOG.md)
+> **Phiên bản:** `v2.0.0`  
+> **Tài liệu tham chiếu:** [RISK_AUDIT.md](./RISK_AUDIT.md) | [BACKLOG.md](./BACKLOG.md) | [GSC_COVERAGE_REMEDIATION_2026_12.md](./GSC_COVERAGE_REMEDIATION_2026_12.md)
 
 ---
 
@@ -11,8 +11,8 @@
 | Test ID | Hạng mục kiểm tra | Lệnh máy xác minh (Machine Verification Command) | Tiêu chí đạt chuẩn (Pass Criteria) |
 | :--- | :--- | :--- | :--- |
 | **TC-01** | Canonical `/gia-lan-banh` | `curl -s http://localhost:3002/gia-lan-banh \| grep -i 'rel="canonical"'` | Thẻ canonical trỏ chính xác về `https://xehyundaivinh.com/gia-lan-banh`, không dính query params. |
-| **TC-02** | HTTP 200 cho `/tra-gop` | `curl -s -o /dev/null -w "%{http_code}" http://localhost:3002/tra-gop` | Trả về chính xác mã `200` (Không còn mã 307 redirect). |
-| **TC-03** | Sitemap Zero Redirects | `curl -s http://localhost:3002/sitemap.xml \| grep -c '<loc>'` | 100% URL trong sitemap trả về HTTP 200 khi curl kiểm tra, không có URL chuyển hướng. |
+| **TC-02** | HTTP 200 cho `/tra-gop` | `curl -s -o /dev/null -w "%{http_code}" http://localhost:3002/tra-gop` | Trả về chính xác mã `200` (Landing Page độc lập, self-canonical `/tra-gop`). |
+| **TC-03** | Sitemap Zero Redirects & Uncapped | `curl -s http://localhost:3002/sitemap.xml \| grep -c '<loc>'` | 100% URL trả HTTP 200; bao gồm `/tra-gop`, `/tin-tuc/danh-muc/[slug]`, vượt giới hạn 50 bài và loại trừ `noIndex` / external canonical. |
 | **TC-04** | True Binary OG Images | `file apps/web/public/images/og-image.jpg` | Báo cáo là file JPEG/PNG Image (Không phải SVG hay XML text). |
 | **TC-05** | No Missing OG Files | `test -f apps/web/public/images/og-sedan.webp && test -f apps/web/public/images/og-suv.webp` | Exit code 0 (Toàn bộ các file ảnh OG tồn tại vật lý trên đĩa). |
 | **TC-06** | SERP Favicon & Manifest | `test -f apps/web/public/favicon.ico && test -f apps/web/public/manifest.webmanifest` | Exit code 0 (Có đầy đủ file favicon và webmanifest). |
@@ -23,6 +23,11 @@
 | **TC-11** | Segment Hatchback & EV | `curl -s -o /dev/null -w "%{http_code}" http://localhost:3002/dong-xe/hatchback` | Trả về `200` cho cả `/dong-xe/hatchback` và `/dong-xe/xe-dien`. |
 | **TC-12** | Dynamic Lăn Bánh Route | `curl -s -o /dev/null -w "%{http_code}" http://localhost:3002/gia-lan-banh/tucson` | Trả về `200` khi có xe Tucson; trả về `404` khi truy cập slug không tồn tại `/gia-lan-banh/invalid-slug`. |
 | **TC-13** | JSON-LD Schema Validity | `node -e "JSON.parse(require('fs').readFileSync('...'))"` | Toàn bộ script `application/ld+json` parse JSON thành công, không có cú pháp lỗi hay ký tự chưa escape. |
+| **TC-14** | Legacy Query Redirects (301/308) | `curl -sI "http://localhost:3002/xe?kieuDang=SUV"` & `?xe=` & `?category=` | Trả về `301` -> `/dong-xe/suv`, `308` -> `/gia-lan-banh/[carSlug]`, `308` -> `/tra-gop`, `308` -> `/tin-tuc/danh-muc/[slug]`. |
+| **TC-15** | News Category Route & 404 | `curl -sI http://localhost:3002/tin-tuc/danh-muc/tin-hyundai` | Danh mục tồn tại trả `200` + self-canonical; không tồn tại trả `404`; danh mục rỗng có `noindex, follow`; `?q=` trả `noindex, follow`. |
+| **TC-16** | Static Page & Post Canonical Override | `curl -s http://localhost:3002/gioi-thieu` | `(main)/[slug]` xuất self-canonical `/gioi-thieu` (không rò canonical `/`); `/tin-tuc/[slug]` tôn trọng `post.noIndex` và `post.canonicalUrl`. |
+| **TC-17** | SSR Full HTML (Zero Suspense Bailout) | `curl -s http://localhost:3002/xe \| grep -E '<article\|<!--\$!-->'` | HTML SSR của `/` (`#featured-cars`) và `/xe` (`<article>`, `/xe/...`, `/gia-lan-banh/...`) xuất đầy đủ thẻ link sạch, 0 kết quả `<!--$!-->`. |
+| **TC-18** | SEO Normalization Unit & Contract Suite | `pnpm test` (`seo-indexing-normalization.test.ts`) | 10/10 unit & contract assertions trong `@cardealer/core` pass 100%. |
 
 ---
 

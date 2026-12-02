@@ -1,8 +1,8 @@
 # 🧭 OVERVIEW: SEO Optimization & Organic Growth Engine
 
 > **Module:** `seo-optimization`  
-> **Phiên bản:** `v1.0.0`  
-> **Tài liệu tham chiếu:** [BACKLOG.md](./BACKLOG.md) | [TODO.md](./TODO.md) | [docs/05-TECHNICAL-SEO-VA-SCHEMA-JSONLD.md](../../05-TECHNICAL-SEO-VA-SCHEMA-JSONLD.md)
+> **Phiên bản:** `v2.0.0` (Cập nhật GSC Coverage Normalization `2026-12-02`)  
+> **Tài liệu tham chiếu:** [BACKLOG.md](./BACKLOG.md) | [TODO.md](./TODO.md) | [GSC_COVERAGE_REMEDIATION_2026_12.md](./GSC_COVERAGE_REMEDIATION_2026_12.md) | [docs/05-TECHNICAL-SEO-VA-SCHEMA-JSONLD.md](../../05-TECHNICAL-SEO-VA-SCHEMA-JSONLD.md)
 
 ---
 
@@ -51,3 +51,4 @@ Hệ thống SEO của dự án CarDealer được thiết kế nhằm phục v�
 | Phiên bản | Ngày | Lát cắt thực hiện | Mô tả tóm tắt thay đổi |
 | :--- | :--- | :--- | :--- |
 | **v1.0.0** | 05/11/2026 | US-01 → US-08 | Khởi tạo hồ sơ quy hoạch cải thiện SEO toàn diện 4 giai đoạn theo chuẩn Digital Software Agency. |
+| **v2.0.0** | 02/12/2026 | US-09 → US-10 | Chuẩn hóa GSC Coverage (29 URL), tách `/tra-gop` HTTP 200, thêm `/tin-tuc/danh-muc/[slug]`, redirect 301/308 query cũ, sửa `apiClient` `INTERNAL_API_URL`, gỡ giới hạn 50 bài sitemap & loại bỏ SSR Suspense bailout trên `/` và `/xe`. |

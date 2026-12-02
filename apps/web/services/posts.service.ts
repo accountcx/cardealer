@@ -1,14 +1,68 @@
 import { apiClient } from "../lib/api-client";
 import type { ArticlePreview } from "../components/home/LatestNewsSection";
 
-// 🧠 Mental Model: Typed Service Layer nạp tin tức bài viết cho Storefront (Web).
-// 1. Phục vụ phân khu 'Tin Tức Khuyến Mại & Sự Kiện' trên Trang Chủ và các thành phần liên quan.
-// 2. Tự động chuẩn hóa định dạng ngày đăng (dd/MM/yyyy) theo chuẩn địa phương vi-VN.
-// 3. Fallback an toàn (Graceful Degradation): Trả về mảng rỗng nếu API lỗi để caller kích hoạt fallback.
+export interface NewsCategoryItem {
+  id: string;
+  tenChuyenMuc: string;
+  slug: string;
+  moTa?: string | null;
+  sortOrder?: number;
+  postCount?: number;
+  updatedAt?: string;
+}
+
+export interface NewsArticleSummary {
+  id: string;
+  tieuDe: string;
+  slug: string;
+  anhDaiDienUrl: string;
+  anhDaiDienAlt?: string;
+  tomTat?: string | null;
+  category?: {
+    id: string;
+    tenChuyenMuc: string;
+    slug: string;
+  } | null;
+  author?: {
+    id: string;
+    fullName: string;
+    role?: string;
+  } | null;
+  isFeatured?: boolean;
+  featuredOrder?: number;
+  readingTime: number;
+  wordCount?: number;
+  viewCount?: number;
+  publishedAt?: string | null;
+  createdAt: string;
+}
+
+export interface NewsPaginationMeta {
+  page: number;
+  limit: number;
+  totalItems: number;
+  totalPages: number;
+}
+
+export interface SitemapPostItem {
+  id?: string;
+  slug: string;
+  canonicalUrl?: string | null;
+  noIndex?: boolean;
+  publishedAt?: string | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+
+export const DEFAULT_NEWS_CATEGORIES: NewsCategoryItem[] = [
+  { id: "bang-gia", tenChuyenMuc: "Bảng Giá & Khuyến Mãi", slug: "bang-gia-khuyen-mai" },
+  { id: "danh-gia", tenChuyenMuc: "Đánh Giá Xe", slug: "danh-gia-xe" },
+  { id: "cam-nang", tenChuyenMuc: "Cẩm Nang Mua Xe", slug: "cam-nang-mua-xe" },
+  { id: "kinh-nghiem", tenChuyenMuc: "Kinh Nghiệm Lái Xe", slug: "kinh-nghiem-lai-xe" },
+];
+
+// 🧠 Mental Model: Typed Service Layer nạp tin tức, chuyên mục và sitemap bài viết cho Storefront.
 export const postsService = {
-  /**
-   * Nạp danh sách bài viết mới nhất đã xuất bản (status = 'published')
-   */
   getLatestPromotions: async (limit = 3): Promise<ArticlePreview[]> => {
     try {
       const data = await apiClient.get<any>(
@@ -60,6 +114,126 @@ export const postsService = {
     }
 
     return [];
+  },
+
+  getCategories: async (): Promise<{
+    categories: NewsCategoryItem[];
+    fromApi: boolean;
+  }> => {
+    try {
+      const data = await apiClient.get<NewsCategoryItem[]>(
+        "/api/posts/categories",
+        undefined,
+        {
+          next: {
+            tags: ["posts", "post-categories"],
+            revalidate: 60,
+          },
+        },
+      );
+      if (Array.isArray(data)) {
+        return { categories: data, fromApi: true };
+      }
+    } catch (err) {
+      console.warn("[Posts Service] Không thể nạp chuyên mục bài viết:", err);
+    }
+
+    return { categories: DEFAULT_NEWS_CATEGORIES, fromApi: false };
+  },
+
+  getPostsPage: async (params: {
+    page?: number;
+    limit?: number;
+    category?: string;
+    search?: string;
+  }): Promise<{
+    articles: NewsArticleSummary[];
+    pagination: NewsPaginationMeta;
+    fromApi: boolean;
+  }> => {
+    const page = Math.max(1, params.page || 1);
+    const limit = Math.max(1, params.limit || 12);
+
+    try {
+      const res = await apiClient.getWithPagination<NewsArticleSummary[]>(
+        "/api/posts",
+        {
+          page,
+          limit,
+          category: params.category || undefined,
+          search: params.search || undefined,
+        },
+        {
+          next: {
+            tags: ["posts"],
+            revalidate: 60,
+          },
+        },
+      );
+
+      const articles = Array.isArray(res.data) ? res.data : [];
+      const pagination: NewsPaginationMeta = res.pagination || {
+        page,
+        limit,
+        totalItems: articles.length,
+        totalPages: 1,
+      };
+
+      return { articles, pagination, fromApi: true };
+    } catch (err) {
+      console.warn("[Posts Service] Lỗi nạp danh sách bài viết:", err);
+      return {
+        articles: [],
+        pagination: { page, limit, totalItems: 0, totalPages: 1 },
+        fromApi: false,
+      };
+    }
+  },
+
+  getSitemapPosts: async (): Promise<SitemapPostItem[]> => {
+    try {
+      const data = await apiClient.get<SitemapPostItem[]>(
+        "/api/posts/sitemap",
+        undefined,
+        {
+          next: {
+            tags: ["posts"],
+            revalidate: 60,
+          },
+        },
+      );
+      if (Array.isArray(data)) {
+        return data.filter((item) => Boolean(item?.slug));
+      }
+    } catch {
+      // Fallback sang phân trang /api/posts nếu endpoint /api/posts/sitemap chưa sẵn sàng
+    }
+
+    const collected: SitemapPostItem[] = [];
+    const maxPages = 100;
+    for (let page = 1; page <= maxPages; page++) {
+      try {
+        const res = await apiClient.getWithPagination<SitemapPostItem[]>(
+          "/api/posts",
+          { page, limit: 50 },
+          {
+            next: {
+              tags: ["posts"],
+              revalidate: 60,
+            },
+          },
+        );
+        const batch = Array.isArray(res.data) ? res.data : [];
+        collected.push(...batch.filter((item) => Boolean(item?.slug)));
+        const totalPages = res.pagination?.totalPages || 1;
+        if (page >= totalPages || batch.length === 0) {
+          break;
+        }
+      } catch {
+        break;
+      }
+    }
+    return collected;
   },
 };
 

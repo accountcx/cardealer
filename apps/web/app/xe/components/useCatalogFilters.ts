@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useMemo, useCallback, useEffect } from 'react';
-import { useSearchParams } from 'next/navigation';
 import type { CarCatalogItem, CatalogSegment, PriceRangeId } from '@cardealer/types';
 import { CATALOG_PRICE_RANGES } from '@cardealer/types';
 
@@ -25,27 +24,34 @@ const VALID_PRICES: PriceRangeId[] = ['all', 'under-500', '500-700', '700-1000',
 // 2. Đồng bộ 2 chiều với URL query params (đọc khi mount, ghi ngầm qua history.replaceState khi click).
 // 3. Tương thích ngược: tự động ánh xạ param 'kieuDang' từ menu Header cũ sang 'segment'.
 export function useCatalogFilters(initialCars: CarCatalogItem[]): UseCatalogFiltersReturn {
-  const searchParams = useSearchParams();
+  const [selectedSegment, setSelectedSegment] = useState<CatalogSegment>('all');
+  const [selectedPrice, setSelectedPrice] = useState<PriceRangeId>('all');
 
-  // 1. Đọc và chuẩn hóa tham số URL ban đầu (chống XSS / Invalid query - Phòng vệ R4)
-  const getInitialSegment = useCallback((): CatalogSegment => {
-    const raw = (searchParams.get('segment') || searchParams.get('kieuDang') || 'all').toLowerCase();
-    return VALID_SEGMENTS.includes(raw as CatalogSegment) ? (raw as CatalogSegment) : 'all';
-  }, [searchParams]);
-
-  const getInitialPrice = useCallback((): PriceRangeId => {
-    const raw = (searchParams.get('price') || 'all').toLowerCase();
-    return VALID_PRICES.includes(raw as PriceRangeId) ? (raw as PriceRangeId) : 'all';
-  }, [searchParams]);
-
-  const [selectedSegment, setSelectedSegment] = useState<CatalogSegment>(getInitialSegment);
-  const [selectedPrice, setSelectedPrice] = useState<PriceRangeId>(getInitialPrice);
-
-  // Lắng nghe thay đổi searchParams khi người dùng bấm Back/Forward trên trình duyệt
+  // 1. Đồng bộ tham số URL sau mount (tránh CSR Suspense bailout trên SSR /xe, đồng thời chống XSS / Invalid query - R4)
   useEffect(() => {
-    setSelectedSegment(getInitialSegment());
-    setSelectedPrice(getInitialPrice());
-  }, [getInitialSegment, getInitialPrice]);
+    const syncFromLocation = () => {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const rawSegment = (params.get('segment') || params.get('kieuDang') || 'all').toLowerCase();
+        const rawPrice = (params.get('price') || 'all').toLowerCase();
+
+        setSelectedSegment(
+          VALID_SEGMENTS.includes(rawSegment as CatalogSegment)
+            ? (rawSegment as CatalogSegment)
+            : 'all'
+        );
+        setSelectedPrice(
+          VALID_PRICES.includes(rawPrice as PriceRangeId) ? (rawPrice as PriceRangeId) : 'all'
+        );
+      } catch {
+        // Ignored
+      }
+    };
+
+    syncFromLocation();
+    window.addEventListener('popstate', syncFromLocation);
+    return () => window.removeEventListener('popstate', syncFromLocation);
+  }, []);
 
   // 2. Hàm đồng bộ URL ngầm không giật trang, giữ nguyên vị trí cuộn
   const syncUrl = useCallback((seg: CatalogSegment, prc: PriceRangeId) => {

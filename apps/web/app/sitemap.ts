@@ -2,17 +2,20 @@ import type { MetadataRoute } from 'next';
 import { getStorefrontSettings } from '../services/settings.service';
 import { carsService } from '../services/cars.service';
 import { pagesService } from '../services/pages.service';
-import { apiClient } from '../lib/api-client';
+import { postsService } from '../services/posts.service';
 import { getAllSegmentSlugs } from '../config/segments';
+import { isSelfCanonicalUrl } from '../lib/seo-redirects';
+
+export const dynamic = 'force-dynamic';
 
 // 🧠 Mental Model: Dynamic Sitemap Generator theo chuẩn Google Search Central 2026.
-// Tự động thu thập và đồng bộ hóa toàn bộ cây URL của Storefront:
-// 1. Static Core Routes (Trang chủ, Bảng giá xe, Tin tức, Dự toán lăn bánh, Mua trả góp, Liên hệ).
-// 2. Landing Pages Phân khúc xe (/dong-xe/sedan, /dong-xe/suv, /dong-xe/mpv).
-// 3. Dynamic Car Detail Pages (/xe/[slug]).
-// 4. Dynamic News & Article Pages (/tin-tuc/[slug]).
-// 5. Dynamic CMS Static Pages (/[slug]).
-// Hỗ trợ lastModified, changeFrequency và priority tối ưu Indexing Budget của Googlebot.
+// Tự động thu thập và đồng bộ hóa toàn bộ cây URL HTTP 200 & Indexable của Storefront:
+// 1. Static Core Routes (Trang chủ, Bảng giá xe, Tin tức, Dự toán lăn bánh, Mua trả góp, Liên hệ fallback).
+// 2. Segment Landing Pages (/dong-xe/sedan, /dong-xe/suv, /dong-xe/mpv, /dong-xe/hatchback, /dong-xe/xe-dien).
+// 3. Dynamic Car Detail Pages (/xe/[slug]) & Programmatic Rolling Cost Pages (/gia-lan-banh/[carSlug]).
+// 4. News Category Pages (/tin-tuc/danh-muc/[slug]) cho các chuyên mục có bài viết.
+// 5. Dynamic News & Article Pages (/tin-tuc/[slug]) không giới hạn 50 bài & lọc bỏ noIndex.
+// 6. Dynamic CMS Static Pages (/[slug]) lọc bỏ noIndex & canonical ngoại lai.
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const settings = await getStorefrontSettings();
   const baseUrl = (settings.site?.siteUrl || 'https://xehyundaivinh.com').replace(/\/$/, '');
@@ -46,10 +49,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.8,
     },
     {
-      url: `${baseUrl}/lien-he`,
+      url: `${baseUrl}/tra-gop`,
       lastModified: now,
-      changeFrequency: 'monthly',
-      priority: 0.8,
+      changeFrequency: 'weekly',
+      priority: 0.85,
     },
   ];
 
@@ -69,14 +72,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
     const carDetailRoutes: MetadataRoute.Sitemap = publishedCars.map((car) => ({
       url: `${baseUrl}/xe/${car.slug}`,
-      lastModified: now,
+      lastModified: car.updatedAt ? new Date(car.updatedAt) : now,
       changeFrequency: 'weekly',
       priority: 0.9,
     }));
 
     const rollingCostRoutes: MetadataRoute.Sitemap = publishedCars.map((car) => ({
       url: `${baseUrl}/gia-lan-banh/${car.slug}`,
-      lastModified: now,
+      lastModified: car.updatedAt ? new Date(car.updatedAt) : now,
       changeFrequency: 'weekly',
       priority: 0.85,
     }));
@@ -86,16 +89,44 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     console.warn('[Sitemap] Không thể nạp danh sách xe:', err);
   }
 
-  // 4. Dynamic News & Article Pages (/tin-tuc/[slug])
+  // 4. News Category Pages (/tin-tuc/danh-muc/[slug])
+  let categoryRoutes: MetadataRoute.Sitemap = [];
+  try {
+    const { categories, fromApi } = await postsService.getCategories();
+    if (fromApi) {
+      categoryRoutes = categories
+        .filter((cat) => Boolean(cat.slug) && (cat.postCount ?? 0) > 0)
+        .map((cat) => ({
+          url: `${baseUrl}/tin-tuc/danh-muc/${cat.slug}`,
+          lastModified: cat.updatedAt ? new Date(cat.updatedAt) : now,
+          changeFrequency: 'weekly',
+          priority: 0.75,
+        }));
+    }
+  } catch (err) {
+    console.warn('[Sitemap] Không thể nạp chuyên mục bài viết:', err);
+  }
+
+  // 5. Dynamic News & Article Pages (/tin-tuc/[slug]) — Không bị giới hạn 50 bài và lọc bỏ noIndex / canonical ngoại lai
   let postRoutes: MetadataRoute.Sitemap = [];
   try {
-    const postsRes = await apiClient.get<any>('/api/posts', { limit: 100 });
-    const postsList: any[] = Array.isArray(postsRes) ? postsRes : postsRes?.data || [];
+    const postsList = await postsService.getSitemapPosts();
     postRoutes = postsList
-      .filter((p) => p.slug && p.status !== 'draft')
+      .filter(
+        (p) =>
+          p.slug &&
+          !p.noIndex &&
+          isSelfCanonicalUrl(p.canonicalUrl, `/tin-tuc/${p.slug}`, baseUrl)
+      )
       .map((post) => ({
         url: `${baseUrl}/tin-tuc/${post.slug}`,
-        lastModified: post.updatedAt ? new Date(post.updatedAt) : post.publishedAt ? new Date(post.publishedAt) : now,
+        lastModified: post.updatedAt
+          ? new Date(post.updatedAt)
+          : post.publishedAt
+            ? new Date(post.publishedAt)
+            : post.createdAt
+              ? new Date(post.createdAt)
+              : now,
         changeFrequency: 'weekly',
         priority: 0.8,
       }));
@@ -103,12 +134,21 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     console.warn('[Sitemap] Không thể nạp danh sách bài viết:', err);
   }
 
-  // 5. Dynamic CMS Static Pages (/[slug])
+  // 6. Dynamic CMS Static Pages (/[slug]) — Lọc bỏ noIndex và canonical ngoại lai
   let staticPageRoutes: MetadataRoute.Sitemap = [];
+  let hasCmsLienHe = false;
   try {
     const pages = await pagesService.getPublishedPages();
+    hasCmsLienHe = pages.some((p) => p.slug === 'lien-he');
     staticPageRoutes = pages
-      .filter((p) => p.isPublished && p.slug && !['trang-chu', 'home', 'index'].includes(p.slug))
+      .filter(
+        (p) =>
+          p.isPublished &&
+          !p.noIndex &&
+          p.slug &&
+          !['trang-chu', 'home', 'index', 'tra-gop'].includes(p.slug) &&
+          isSelfCanonicalUrl(p.canonicalUrl, `/${p.slug}`, baseUrl)
+      )
       .map((page) => ({
         url: `${baseUrl}/${page.slug}`,
         lastModified: page.updatedAt ? new Date(page.updatedAt) : now,
@@ -119,12 +159,25 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     console.warn('[Sitemap] Không thể nạp danh sách trang tĩnh:', err);
   }
 
+  const fallbackLienHe: MetadataRoute.Sitemap = hasCmsLienHe
+    ? []
+    : [
+        {
+          url: `${baseUrl}/lien-he`,
+          lastModified: now,
+          changeFrequency: 'monthly',
+          priority: 0.8,
+        },
+      ];
+
   const allRoutes = [
     ...staticRoutes,
     ...segmentRoutes,
     ...carRoutes,
+    ...categoryRoutes,
     ...postRoutes,
     ...staticPageRoutes,
+    ...fallbackLienHe,
   ];
 
   // Khử trùng lặp URL tuyệt đối bằng Map theo chuẩn Google Search Central

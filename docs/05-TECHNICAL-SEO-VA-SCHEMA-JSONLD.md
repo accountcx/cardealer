@@ -8,9 +8,10 @@ Website `xehyundaivinh.com` sở hữu một trong những hệ thống Technica
 
 ### 1.1. Cấu Trúc Title & Description Động
 * **Title Template**: Cấu hình tại `SiteSettings`, định dạng chuẩn: `%s | Hyundai Vinh` hoặc `%s - Đại lý ủy quyền chính hãng`.
-* **Canonical URL Chuẩn Hóa**:
-  * Luôn trỏ về URL gốc duy nhất của tài nguyên, tự động loại bỏ mọi query parameters (Ví dụ: Dù khách truy cập `https://xehyundaivinh.com/xe/custin?phien-ban=cao-cap&source=facebook`, thẻ Canonical vẫn là `https://xehyundaivinh.com/xe/custin`).
-  * Tránh hoàn toàn lỗi trùng lặp nội dung (Duplicate Content Penalty) theo khuyến nghị của Google Webmaster.
+* **Canonical URL Chuẩn Hóa & Phân Tầng Metadata**:
+  * Không đặt `alternates.canonical: '/'` trong `RootLayout` để tránh trang con (như `(main)/[slug]`) kế thừa nhầm canonical về trang chủ. Mỗi page độc lập (`/`, `/xe`, `/gia-lan-banh`, `/gia-lan-banh/[carSlug]`, `/tra-gop`, `/dong-xe/[slug]`, `/tin-tuc`, `/tin-tuc/danh-muc/[slug]`, `/tin-tuc/[slug]`, `/[slug]`) tự khai báo self-canonical sạch.
+  * Tôn trọng cấu hình biên tập `post.canonicalUrl`, `post.noIndex` và `page.canonicalUrl`, `page.noIndex`. Các URL query điều hướng cũ (`?xe=`, `?model=`, `?tab=tra-gop`, `?chuyenMuc=`, `?category=`, `?kieuDang=`) được redirect vĩnh viễn (`301`/`308`) về clean URL; URL tìm kiếm nội bộ (`/tin-tuc?q=`) phát `robots: { index: false, follow: true }`.
+  * Bảo đảm **SSR Full HTML (Zero Suspense Bailout)**: Không gọi `useSearchParams()` bên trong `<Suspense fallback={null}>` trên trang tĩnh `/` và `/xe` (xem chi tiết tại [GSC_COVERAGE_REMEDIATION_2026_12.md](./features/seo-optimization/GSC_COVERAGE_REMEDIATION_2026_12.md)).
 * **Thẻ Robots Tối Ưu Cho Công Cụ Tìm Kiếm**:
   ```typescript
   robots: {
@@ -106,13 +107,14 @@ Render tại `/tin-tuc/[slug]`:
 
 ## 3. Dynamic Sitemap (`sitemap.ts`) & Phân Cấp Mức Ưu Tiên
 
-Hệ thống sinh sitemap tự động theo cơ chế bất đồng bộ song song (`Promise.allSettled`):
+Hệ thống sinh sitemap (`export const dynamic = 'force-dynamic'`) theo cơ chế bất đồng bộ song song (`Promise.allSettled`) và chuẩn hóa lọc indexability:
 * **Trang chủ (`/`)**: `priority: 1.0`, `changeFrequency: 'daily'`.
-* **Trang danh sách xe (`/xe`) & Chi tiết xe (`/xe/[carSlug]`)**: `priority: 0.9`, `changeFrequency: 'daily' / 'weekly'` (Trọng tâm bán hàng).
-* **Bài viết tin tức có từ khóa bán hàng (Sales Content)**:
-  * Hệ thống tự động kiểm tra slug nếu chứa: `gia-lan-banh`, `khuyen-mai`, `uu-dai` -> Tự động nâng `priority` lên **`0.9`** và tần suất quét `daily`.
-  * Các bài tin tức thông thường: `priority: 0.7`, `changeFrequency: 'weekly'`.
-* **Trang danh mục & Trang tĩnh CMS (`/tin-tuc`, `/chinh-sach`...)**: `priority: 0.8`.
+* **Trang danh sách xe (`/xe`), Phân khúc (`/dong-xe/[slug]`), Chi tiết xe (`/xe/[carSlug]`) & Dự toán/Trả góp (`/gia-lan-banh`, `/gia-lan-banh/[carSlug]`, `/tra-gop`)**: đồng bộ `updatedAt` thực tế của từng dòng xe.
+* **Chuyên mục tin tức (`/tin-tuc/danh-muc/[slug]`)**: chỉ đưa vào sitemap các chuyên mục có `postCount > 0`.
+* **Bài viết tin tức (`/tin-tuc/[slug]`)**: lấy toàn bộ từ endpoint chuyên dụng `GET /api/posts/sitemap` (không bị giới hạn 50 bài của phân trang thường), lọc bỏ mọi bài viết/trang tĩnh đặt `noIndex = true` hoặc có `canonicalUrl` trỏ sang URL khác/ngoại lai (`isSelfCanonicalUrl`).
+* **Trang tĩnh CMS (`/[slug]`)**: kiểm tra `noIndex` và self-canonical trước khi xuất XML.
+
+Chi tiết triển khai chuẩn hóa Indexing & GSC Coverage xem tại [GSC_COVERAGE_REMEDIATION_2026_12.md](./features/seo-optimization/GSC_COVERAGE_REMEDIATION_2026_12.md).
 
 ---
 

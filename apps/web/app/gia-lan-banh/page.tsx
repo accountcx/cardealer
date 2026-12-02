@@ -1,11 +1,17 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
+import { permanentRedirect } from 'next/navigation';
 import { getSiteUrl } from '@cardealer/env';
 import { sanitizeJsonLd } from '@cardealer/core';
 import CalculatorMasterView from '../../components/calculator/CalculatorMasterView';
+import { ModelCalculatorLinks } from '../../components/calculator/ModelCalculatorLinks';
 import { Breadcrumbs } from '../../components/layout/Breadcrumbs';
 import { getCarsList } from '../../services/cars.service';
 import { getStorefrontSettings } from '../../services/settings.service';
+import {
+  buildCalculatorRedirectTarget,
+  findExactPublishedCarSlug,
+} from '../../lib/seo-redirects';
 
 // 🧠 Mental Model: Server Component cho Trang Tính Giá Lăn Bánh & Trả Góp Ô Tô Xe Hyundai Vinh.
 // Chuẩn thiết kế Storefront Hyundai (Hyundai Deep Navy & Electric Blue).
@@ -38,6 +44,9 @@ interface GiaLanBanhPageProps {
     model?: string;
     segment?: string;
     budget?: string;
+    tab?: string;
+    'phien-ban'?: string;
+    version?: string;
   }>;
 }
 
@@ -45,11 +54,29 @@ export default async function GiaLanBanhPage(props: GiaLanBanhPageProps) {
   const resolvedParams = props.searchParams ? await props.searchParams : {};
   const initialCarSlug = resolvedParams?.model || resolvedParams?.xe || resolvedParams?.car;
   const initialSegment = resolvedParams?.segment;
+  const tabParam = resolvedParams?.tab?.trim().toLowerCase();
+  const versionParam = resolvedParams?.['phien-ban'] || resolvedParams?.version;
 
   const [cars, settings] = await Promise.all([
     getCarsList(),
     getStorefrontSettings(),
   ]);
+
+  // Chuyển hướng vĩnh viễn các URL query cũ (?xe=..., ?model=...) sang trang SEO /gia-lan-banh/[carSlug]
+  const matchedCarSlug = findExactPublishedCarSlug(cars, initialCarSlug);
+  if (matchedCarSlug) {
+    permanentRedirect(buildCalculatorRedirectTarget(matchedCarSlug, tabParam, versionParam));
+  }
+
+  // Chuyển hướng /gia-lan-banh?tab=tra-gop (không kèm bộ lọc xe) sang landing page /tra-gop
+  if (
+    (tabParam === 'tra-gop' || tabParam === 'installment') &&
+    !initialCarSlug &&
+    !initialSegment &&
+    !resolvedParams?.budget
+  ) {
+    permanentRedirect('/tra-gop');
+  }
 
   const hotline = settings.contact.hotlineKinhDoanh || '0981.234.567';
   const zaloUrl = settings.contact.sellerZalo || 'https://zalo.me/0981234567';
@@ -230,6 +257,20 @@ export default async function GiaLanBanhPage(props: GiaLanBanhPageProps) {
               </p>
             </details>
           </div>
+        </div>
+
+        {/* Liên kết nội bộ trực tiếp tới các Landing Page /gia-lan-banh/[carSlug] & /tra-gop */}
+        <div className="mt-10">
+          <ModelCalculatorLinks
+            cars={cars}
+            mode="rolling"
+            title="Bảng Giá Lăn Bánh Chi Tiết Theo Từng Dòng Xe Hyundai"
+            subtitle="Chọn mẫu xe cụ thể để xem biểu phí trước bạ, biển số và bảng trả góp riêng từng phiên bản."
+            secondaryActionLink={{
+              href: '/tra-gop',
+              label: 'Xem bảng tính mua xe trả góp →',
+            }}
+          />
         </div>
       </main>
     </div>

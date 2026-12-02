@@ -61,6 +61,7 @@ export async function handleCatalogRoutes(
           versionCount: c.versions.length,
           status: c.status,
           isFeatured: c.isFeatured,
+          updatedAt: c.updatedAt,
           versions: (c.versions || []).map((v) => ({
             id: v.id,
             tenPhienBan: v.tenPhienBan,

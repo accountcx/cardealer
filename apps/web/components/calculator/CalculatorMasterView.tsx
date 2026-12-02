@@ -15,14 +15,42 @@ interface CalculatorMasterViewProps {
   cars: CarItem[];
   initialCarSlug?: string;
   initialSegment?: string;
+  initialTab?: 'rolling' | 'installment';
   defaultHotline?: string;
   defaultZaloUrl?: string;
+}
+
+function parseCalculatorHash(hash: string): {
+  tab?: 'rolling' | 'installment';
+  versionSlug?: string;
+} {
+  const cleanHash = hash.replace(/^#/, '').trim();
+  if (!cleanHash) return {};
+
+  const parts = cleanHash.split('&').filter(Boolean);
+  let tab: 'rolling' | 'installment' | undefined;
+  let versionSlug: string | undefined;
+
+  for (const part of parts) {
+    if (part === 'tra-gop' || part === 'installment' || part === 'tab=tra-gop' || part === 'tab=installment') {
+      tab = 'installment';
+    } else if (part === 'lan-banh' || part === 'rolling' || part === 'tab=lan-banh' || part === 'tab=rolling') {
+      tab = 'rolling';
+    } else if (part.startsWith('phien-ban=')) {
+      versionSlug = decodeURIComponent(part.slice('phien-ban='.length));
+    } else if (part.startsWith('version=')) {
+      versionSlug = decodeURIComponent(part.slice('version='.length));
+    }
+  }
+
+  return { tab, versionSlug };
 }
 
 export default function CalculatorMasterView({
   cars,
   initialCarSlug,
   initialSegment,
+  initialTab = 'rolling',
   defaultHotline = '0981.234.567',
   defaultZaloUrl = 'https://zalo.me/0981234567',
 }: CalculatorMasterViewProps) {
@@ -33,7 +61,11 @@ export default function CalculatorMasterView({
   const tabParam = searchParams.get('tab');
 
   const [activeTab, setActiveTab] = useState<'rolling' | 'installment'>(
-    tabParam === 'tra-gop' || tabParam === 'installment' ? 'installment' : 'rolling'
+    tabParam === 'tra-gop' || tabParam === 'installment'
+      ? 'installment'
+      : tabParam === 'lan-banh' || tabParam === 'rolling'
+        ? 'rolling'
+        : initialTab
   );
   const [rollingState, setRollingState] = useState<'input' | 'gate' | 'success'>('input');
   const [resetSignal, setResetSignal] = useState<number>(0);
@@ -118,15 +150,33 @@ export default function CalculatorMasterView({
       null
   );
 
-  // Đồng bộ tab từ URL searchParams
+  // Đồng bộ tab từ URL searchParams & URL hash (#tra-gop&phien-ban=...) để tránh tạo query URL trùng lặp cho Googlebot
   useEffect(() => {
-    const currentTab = searchParams.get('tab');
-    if (currentTab === 'tra-gop' || currentTab === 'installment') {
-      setActiveTab('installment');
-    } else if (currentTab === 'lan-banh' || currentTab === 'rolling') {
-      setActiveTab('rolling');
-    }
-  }, [searchParams]);
+    const syncFromLocation = () => {
+      const currentTab = searchParams.get('tab');
+      const { tab: hashTab, versionSlug: hashVersion } =
+        typeof window !== 'undefined' ? parseCalculatorHash(window.location.hash) : {};
+
+      if (currentTab === 'tra-gop' || currentTab === 'installment' || hashTab === 'installment') {
+        setActiveTab('installment');
+      } else if (currentTab === 'lan-banh' || currentTab === 'rolling' || hashTab === 'rolling') {
+        setActiveTab('rolling');
+      }
+
+      if (hashVersion && cars && cars.length > 0) {
+        const matchedCar = findMatchingCar(cars, targetSlug, targetSegment);
+        if (matchedCar) {
+          setSyncedCarName(matchedCar.tenXe);
+          setSyncedVersion(findMatchingVersion(matchedCar, hashVersion));
+        }
+      }
+    };
+
+    syncFromLocation();
+    if (typeof window === 'undefined') return;
+    window.addEventListener('hashchange', syncFromLocation);
+    return () => window.removeEventListener('hashchange', syncFromLocation);
+  }, [searchParams, cars, targetSlug, targetSegment]);
 
   // Cập nhật khi props cars hoặc targetSlug/targetSegment thay đổi
   useEffect(() => {

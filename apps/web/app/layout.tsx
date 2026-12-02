@@ -27,9 +27,6 @@ export async function generateMetadata(): Promise<Metadata> {
       template: site.titleSuffix ? `%s ${site.titleSuffix}` : '%s | Xe Hyundai Vinh',
     },
     description: site.defaultDescription,
-    alternates: {
-      canonical: '/',
-    },
     openGraph: {
       title: site.siteTitle || 'Xe Hyundai Vinh',
       description: site.defaultDescription,

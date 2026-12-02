@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { getSiteUrl } from '@cardealer/env';
 import { sanitizeJsonLd } from '@cardealer/core';
 import CalculatorMasterView from '@/components/calculator/CalculatorMasterView';
+import { ModelCalculatorLinks } from '@/components/calculator/ModelCalculatorLinks';
 import { Breadcrumbs } from '@/components/layout/Breadcrumbs';
 import { getCarsList, getCarBySlug } from '@/services/cars.service';
 import { getStorefrontSettings } from '@/services/settings.service';
@@ -196,7 +197,7 @@ export default async function ProgrammaticGiaLanBanhPage(
       </section>
 
       {/* Calculator Master View Island */}
-      <div className="max-w-5xl mx-auto px-2 sm:px-4 -mt-2 sm:-mt-4 relative z-20">
+      <div className="max-w-5xl mx-auto px-2 sm:px-4 -mt-2 sm:-mt-4 relative z-20 space-y-8">
         <Suspense fallback={<div className="h-96 w-full animate-pulse bg-slate-100 rounded-3xl" />}>
           <CalculatorMasterView
             cars={cars}
@@ -206,6 +207,23 @@ export default async function ProgrammaticGiaLanBanhPage(
             defaultZaloUrl={zaloUrl}
           />
         </Suspense>
+
+        {/* Liên kết nội bộ 2 chiều: Xem chi tiết xe, Trả góp & Lăn bánh các dòng xe khác */}
+        <ModelCalculatorLinks
+          cars={cars}
+          excludeSlug={car.slug}
+          mode="rolling"
+          title="Khám Phá Chi Tiết & Dự Toán Các Dòng Xe Hyundai Khác"
+          subtitle={`Xem thông số kỹ thuật, màu sơn ngoại thất của ${car.tenXe} hoặc so sánh chi phí lăn bánh cùng phân khúc.`}
+          actionLink={{
+            href: `/xe/${car.slug}`,
+            label: `Xem chi tiết ${car.tenXe} →`,
+          }}
+          secondaryActionLink={{
+            href: '/tra-gop',
+            label: 'Hướng dẫn mua xe trả góp',
+          }}
+        />
       </div>
     </div>
   );

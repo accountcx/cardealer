@@ -1,8 +1,8 @@
 # 📡 API SPECIFICATION: Technical SEO & Cache Revalidation Contracts
 
 > **Module:** `seo-optimization`  
-> **Phiên bản:** `v1.0.0`  
-> **Tài liệu tham chiếu:** [FLOW.md](./FLOW.md) | [SCHEMA.md](./SCHEMA.md)
+> **Phiên bản:** `v2.0.0`  
+> **Tài liệu tham chiếu:** [FLOW.md](./FLOW.md) | [SCHEMA.md](./SCHEMA.md) | [GSC_COVERAGE_REMEDIATION_2026_12.md](./GSC_COVERAGE_REMEDIATION_2026_12.md)
 
 ---
 
@@ -101,3 +101,32 @@ Cung cấp nguồn cấp tin bài viết tự động theo chuẩn RSS 2.0 phụ
   1. Kiểm tra `:carSlug` qua `carsService.getCarBySlug(carSlug)`.
   2. Nếu không tìm thấy xe hoặc xe chưa xuất bản (`car.status !== 'published'`): Gọi `notFound()` trả về HTTP 404 thực thể.
   3. Nếu tìm thấy: Trả về trang HTML Server Component hoàn chỉnh với HTTP 200 OK, chèn sẵn các tham số phiên bản và bảng chiết tính chi phí lăn bánh của mẫu xe đó.
+
+---
+
+## 4. Backend Sitemap & Taxonomy Contracts (`apps/api`)
+
+### 4.1. `GET /api/posts/sitemap`
+* **Mục đích:** Cung cấp danh sách đầy đủ bài viết đã xuất bản (`status = 'published'`) và cho phép lập chỉ mục (`noIndex = false`) cho `apps/web/app/sitemap.ts` mà không bị giới hạn 50 bài/trang như endpoint `/api/posts`.
+* **Lưu ý routing:** Route đơn `GET /api/posts/:slug` bỏ qua tham số `postSlug === 'sitemap'` để không xung đột route.
+* **Trường trả về tối thiểu:** `id`, `slug`, `title`, `updatedAt`, `publishedAt`, `noIndex`, `canonicalUrl`, `thumbnailUrl`.
+
+### 4.2. `GET /api/posts/categories`
+* Bổ sung `updatedAt` và `postCount` (đếm bài viết `published`, `noIndex = false`) giúp `sitemap.ts` lọc chuyên mục có bài viết và trang `/tin-tuc/danh-muc/[slug]` xác định trạng thái rỗng (`noindex, follow`).
+
+### 4.3. `GET /api/cars`
+* Bổ sung `updatedAt` cho từng dòng xe trong `CarCatalogItem` để `sitemap.ts` phát `lastModified` chính xác theo dữ liệu DB.
+
+---
+
+## 5. Legacy Query Redirects & Indexing Routes (`apps/web`)
+
+| Route / Query cũ | Xử lý chuẩn hóa | Mã trạng thái |
+| :--- | :--- | :---: |
+| `GET /xe?kieuDang=<segment>` (không lọc `price`) | Middleware ánh xạ sang `/dong-xe/[slug]` | `301` |
+| `GET /gia-lan-banh?xe=\|model=\|car=<slug>` | App Router kiểm slug tồn tại -> `/gia-lan-banh/[carSlug]` (+ `#tra-gop` / `#phien-ban=...`) | `308` |
+| `GET /gia-lan-banh?tab=tra-gop` (không kèm xe) | Chuyển sang trang trả góp chuyên biệt `/tra-gop` | `308` |
+| `GET /tra-gop` | Render SEO Landing Page `app/tra-gop/page.tsx` | `200` |
+| `GET /tin-tuc?category=\|chuyenMuc=<slug>` | Chuyển sang `/tin-tuc/danh-muc/[slug]` (hoặc `/tin-tuc` nếu slug không còn trong DB) | `308` |
+| `GET /tin-tuc/danh-muc/[slug]` | Chuyên mục tồn tại -> `200` (rỗng -> `noindex, follow`); không tồn tại -> `notFound()` | `200` / `404` |
+| `GET /tin-tuc?q=\|search=...` | Giữ tìm kiếm nội bộ cho người dùng với `robots: { index: false, follow: true }` | `200` |

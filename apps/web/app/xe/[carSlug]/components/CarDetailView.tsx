@@ -116,8 +116,10 @@ export function CarDetailView({
     [consultant.hotline, consultant.name, car.tenXe, selectedVersion?.tenPhienBan, selectedColor?.tenMau]
   );
 
-  // URL bảng tính trả góp ngân hàng
-  const installmentUrl = `/gia-lan-banh?tab=tra-gop&xe=${car.slug}&phien-ban=${selectedVersion?.slug || ''}`;
+  // URL bảng tính trả góp ngân hàng (dùng #tra-gop hash để bảo toàn link equity cho /gia-lan-banh/[slug])
+  const installmentUrl = selectedVersion?.slug
+    ? `/gia-lan-banh/${car.slug}#tra-gop&phien-ban=${encodeURIComponent(selectedVersion.slug)}`
+    : `/gia-lan-banh/${car.slug}#tra-gop`;
 
   // Kiểm tra xem dòng xe có dữ liệu thông số kỹ thuật (specGroups) hay không
   const hasSpecs = Boolean(car.versions?.some((v) => v.specGroups && v.specGroups.length > 0));

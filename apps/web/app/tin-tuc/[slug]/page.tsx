@@ -71,6 +71,8 @@ export interface PostDetailData {
   noiDung?: unknown;
   metaTitle?: string | null;
   metaDescription?: string | null;
+  canonicalUrl?: string | null;
+  noIndex?: boolean;
   category?: {
     id: string;
     tenChuyenMuc: string;
@@ -171,7 +173,7 @@ export async function generateMetadata({ params, searchParams }: PostDetailPageP
     post.metaDescription ||
     post.tomTat ||
     `Đọc bài viết ${post.tieuDe} chi tiết từ các chuyên gia tư vấn tại đại lý Hyundai Vinh.`;
-  const canonicalUrl = `/tin-tuc/${post.slug}`;
+  const canonicalUrl = post.canonicalUrl?.trim() || `/tin-tuc/${post.slug}`;
   const rawImageUrl = post.anhDaiDienUrl?.trim();
   const imageUrl = rawImageUrl
     ? rawImageUrl.startsWith('http')
@@ -179,12 +181,17 @@ export async function generateMetadata({ params, searchParams }: PostDetailPageP
       : `https://xehyundaivinh.com${rawImageUrl.startsWith('/') ? '' : '/'}${rawImageUrl}`
     : 'https://xehyundaivinh.com/images/og-image.jpg';
 
+  const shouldNoIndex = Boolean(token || post.noIndex);
+
   return {
     title,
     description,
     alternates: {
       canonical: canonicalUrl,
     },
+    robots: shouldNoIndex
+      ? { index: false, follow: !token }
+      : { index: true, follow: true },
     openGraph: {
       title,
       description,
@@ -383,7 +390,7 @@ export default async function PostDetailPage({ params, searchParams }: PostDetai
               <>
                 <ChevronRight className="w-4 h-4 mx-2 flex-shrink-0 text-slate-400" />
                 <Link
-                  href={`/tin-tuc?chuyenMuc=${post.category.slug}`}
+                  href={`/tin-tuc/danh-muc/${encodeURIComponent(post.category.slug)}`}
                   className="hover:text-blue-700 transition-colors"
                 >
                   {post.category.tenChuyenMuc}
@@ -406,7 +413,7 @@ export default async function PostDetailPage({ params, searchParams }: PostDetai
           {/* Badge chuyên mục */}
           {post.category && (
             <div className="mb-4">
-              <Link href={`/tin-tuc?chuyenMuc=${post.category.slug}`}>
+              <Link href={`/tin-tuc/danh-muc/${encodeURIComponent(post.category.slug)}`}>
                 <Badge className="bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 text-xs px-3 py-1 font-semibold uppercase tracking-wider rounded-md transition-colors">
                   {post.category.tenChuyenMuc}
                 </Badge>
@@ -528,6 +535,7 @@ export default async function PostDetailPage({ params, searchParams }: PostDetai
                       <Link
                         key={tag.id}
                         href={`/tin-tuc?q=${encodeURIComponent(tagLabel)}`}
+                        rel="nofollow"
                         className="inline-block px-3 py-1 bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-slate-600 rounded-md text-xs font-medium transition-colors"
                       >
                         #{tagLabel}

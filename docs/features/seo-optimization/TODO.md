@@ -1,8 +1,8 @@
 # 📝 TODO: SEO Optimization & Organic Growth Engine
 
 > **Module:** `seo-optimization`  
-> **Phiên bản:** `v1.0.0`  
-> **Bản đặc tả:** [BACKLOG.md](./BACKLOG.md)  
+> **Phiên bản:** `v2.0.0` (Cập nhật GSC Coverage Normalization `2026-12-02`)  
+> **Bản đặc tả:** [BACKLOG.md](./BACKLOG.md) | [GSC_COVERAGE_REMEDIATION_2026_12.md](./GSC_COVERAGE_REMEDIATION_2026_12.md)  
 > **Hướng dẫn:** Đánh dấu `[x]` khi hoàn thành một đầu việc. Mỗi lát cắt dọc cần được kiểm tra kỹ lưỡng trước khi chuyển sang lát cắt tiếp theo.
 
 ---
@@ -74,3 +74,19 @@
 - [x] Tích hợp `Review` và `AggregateRating` Schema vào phân khu Bàn giao xe `DeliveryStoriesSection.tsx`.
 - [x] Kiểm tra và đồng bộ bộ ba NAP (Name - Address - Phone) trên Footer và Schema `AutoDealerJsonLd.tsx`.
 - [x] Kiểm tra tính hợp lệ qua công cụ Google Rich Results Test.
+
+---
+
+## 🔍 Giai Đoạn 5: Chuẩn Hóa Indexing GSC & SSR Crawlability (v2.0.0 - 02/12/2026)
+
+### [x] US-09: Chuẩn Hóa URL Sạch, Redirect 301/308 & Sitemap Không Giới Hạn
+- [x] Chuẩn hóa link thẻ xe & chi tiết xe từ `?xe=` / `?model=` sang `/gia-lan-banh/[carSlug]` và `#tra-gop`.
+- [x] Nâng cấp `/tra-gop` thành Landing Page HTTP 200 độc lập (`apps/web/app/tra-gop/page.tsx`, xóa `route.ts`).
+- [x] Xây route `/tin-tuc/danh-muc/[slug]` khớp `generatePostBreadcrumbSchema` (404 khi không tồn tại, `noindex, follow` khi rỗng); redirect 308 `?category=`/`?chuyenMuc=`; đặt `noindex, follow` cho tìm kiếm nội bộ `?q=`.
+- [x] Redirect 301 `/xe?kieuDang=...` về `/dong-xe/[slug]` trong Middleware; cập nhật Admin Categories & Footer placeholder sang clean URL.
+- [x] Gỡ `alternates.canonical: '/'` khỏi `RootLayout`; tự sinh self-canonical cho `(main)/[slug]` và tôn trọng `post.noIndex` / `post.canonicalUrl`.
+- [x] Thêm `GET /api/posts/sitemap` bỏ trần 50 bài, bổ sung `updatedAt`/`postCount`, chuyển `sitemap.ts` sang `force-dynamic`, lọc `noIndex` & canonical ngoại lai, và sửa `apiClient` dùng `getServerApiUrl()`.
+
+### [x] US-10: Khắc Phục CSR Suspense Bailout & Kiểm Chứng Chống Hồi Quy
+- [x] Thay `useSearchParams()` trong `HomeFilterContext.tsx` và `useCatalogFilters.ts` bằng đồng bộ `window.location.search` + `popstate` sau mount; gỡ `<React.Suspense fallback={null}>` ở `/` và `/xe`.
+- [x] Viết test `packages/core/src/__tests__/seo-indexing-normalization.test.ts` (10 tests) và chạy live HTTP smoke test 42 assertions.

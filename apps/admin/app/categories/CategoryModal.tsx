@@ -17,7 +17,7 @@ export interface CategoryModalProps {
 // 🧠 Mental Model: CategoryModal - Modal Thêm mới & Chỉnh sửa Chuyên mục
 // 1. Tự động sinh slug tiếng Việt chuẩn SEO từ Tên chuyên mục khi người dùng gõ
 // 2. Cho phép Admin chủ động sửa slug thủ công bất kỳ lúc nào (isManualSlug flag)
-// 3. Hiển thị URL Preview trực quan: https://domain.com/tin-tuc?category={slug}
+// 3. Hiển thị URL Preview trực quan: https://domain.com/tin-tuc/danh-muc/{slug}
 // 4. Bắt lỗi Unique Slug Conflict (409) và hiển thị thông báo tiếng Việt trực quan
 export const CategoryModal: React.FC<CategoryModalProps> = ({
   isOpen,
@@ -212,7 +212,7 @@ export const CategoryModal: React.FC<CategoryModalProps> = ({
             <p className="text-[11px] text-red-400 font-medium">{fieldErrors.slug}</p>
           ) : (
             <p className="text-[11px] text-slate-500 font-mono">
-              URL xem: /tin-tuc?category=<span className="text-cyan-400">{slug || '...'}</span>
+              URL xem: /tin-tuc/danh-muc/<span className="text-cyan-400">{slug || '...'}</span>
             </p>
           )}
         </div>

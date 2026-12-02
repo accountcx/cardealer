@@ -1,11 +1,13 @@
 import React from 'react';
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import type { CarCatalogItem } from '@cardealer/types';
 import { Breadcrumbs } from '@/components/layout/Breadcrumbs';
 import { getCatalogCars } from '@/services/cars.service';
 import { getStorefrontSettings } from '@/services/settings.service';
 import { generateCatalogJsonLd, sanitizeJsonLd } from '@cardealer/core';
 import { getSiteUrl } from '@cardealer/env';
+import { getAllSegmentSlugs, SEGMENT_REGISTRY } from '@/config/segments';
 import { CatalogView } from './components/CatalogView';
 
 export const revalidate = 60; // Next.js Incremental Static Regeneration: 60 giây
@@ -100,13 +102,40 @@ export default async function CatalogPage() {
         </div>
 
         {/* 3. Client Island: Bộ Lọc & Lưới Xe Thông Minh */}
-        <React.Suspense fallback={null}>
-          <CatalogView
-            initialCars={cars}
-            contactHotline={contactHotline}
-            errorMessage={errorMessage}
-          />
-        </React.Suspense>
+        <CatalogView
+          initialCars={cars}
+          contactHotline={contactHotline}
+          errorMessage={errorMessage}
+        />
+
+        {/* 4. Liên kết nội bộ trực tiếp tới 5 Landing Page Phân Khúc Xe (/dong-xe/[slug]) */}
+        <section
+          aria-label="Khám phá theo phân khúc xe Hyundai"
+          className="bg-white rounded-3xl p-5 sm:p-7 border border-slate-200/80 shadow-xs space-y-3.5"
+        >
+          <div>
+            <h2 className="text-base sm:text-lg font-extrabold text-slate-900">
+              Xem Theo Phân Khúc Xe Hyundai Chuyên Biệt
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+              Truy cập trang chuyên đề từng dòng xe để xem đánh giá chuyên sâu và giá lăn bánh chi tiết.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2.5">
+            {getAllSegmentSlugs().map((segSlug) => {
+              const cfg = SEGMENT_REGISTRY[segSlug];
+              return (
+                <Link
+                  key={segSlug}
+                  href={`/dong-xe/${segSlug}`}
+                  className="px-4 py-2 rounded-xl bg-slate-50 hover:bg-sky-50 border border-slate-200 hover:border-sky-300 text-xs sm:text-sm font-bold text-slate-800 hover:text-[#002C6C] transition-colors"
+                >
+                  Dòng xe {cfg.name} →
+                </Link>
+              );
+            })}
+          </div>
+        </section>
       </div>
     </main>
   );

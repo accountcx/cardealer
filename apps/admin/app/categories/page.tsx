@@ -426,7 +426,7 @@ export default function CategoriesManagementPage() {
             <TableBody className="divide-y divide-white/5">
               {filteredCategories.map((category) => {
                 const postCount = category.postCount ?? 0;
-                const storefrontUrl = `${siteUrl}/tin-tuc?category=${encodeURIComponent(category.slug)}`;
+                const storefrontUrl = `${siteUrl}/tin-tuc/danh-muc/${encodeURIComponent(category.slug)}`;
 
                 return (
                   <TableRow

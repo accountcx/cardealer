@@ -109,3 +109,42 @@ Tài liệu này ghi lại các bài học kiến trúc, kinh nghiệm xử lý 
   "tags": ["nextjs-15", "async-params", "routing", "seo", "json-ld", "whitelist", "soft-404", "cwe-79"]
 }
 ```
+
+---
+
+## 6. Chuẩn Hóa GSC Indexing, SSR Bailout & `apiClient` Internal URL (Next.js 16 App Router)
+
+### 1. Bối cảnh & Thách thức Kỹ thuật
+* **Mô tả bài toán:** Báo cáo Google Search Console Coverage Drilldown ghi nhận 29 URL rơi vào trạng thái *"Trang thay thế có thẻ chính tắc thích hợp"* (`/gia-lan-banh?...`, `/tin-tuc?...`, `/xe?kieuDang=...`), đồng thời kiểm tra SSR thực tế phát hiện trang `/` và `/xe` bị rỗng thẻ xe trong HTML thô (`<!--$!-->`), và `sitemap.ts` bị giới hạn 50 bài viết.
+* **Mức độ nghiêm trọng tiềm ẩn:** 🔴 HIGH
+* **Phân loại bài học:** Technical SEO, SSR Hydration & Monorepo Runtime Config
+
+### 2. Phân Tích Nguyên Nhân Gốc Rễ & Giải Pháp Khắc Phục
+* **Root Cause 1 (Static Route `useSearchParams()` + `Suspense fallback={null}` CSR Bailout):** Trong Next.js App Router, gọi `useSearchParams()` ở Client Component nằm dưới `<React.Suspense fallback={null}>` trên trang tĩnh (`/`, `/xe`) khiến server xuất marker `<!--$!-->` và đẩy toàn bộ lưới xe + thẻ `<a>` nội bộ sang Client JS render. Bot và trình thu thập không thấy được `<article>` hoặc internal link ở HTML SSR thô.
+* **Root Cause 2 (`apiClient` bỏ qua `INTERNAL_API_URL` khi truyền constructor argument):** Khởi tạo `new HttpClient(clientEnv.NEXT_PUBLIC_API_URL)` làm ghi đè `baseUrl`, khiến `resolveBaseUrl()` không fallback sang `getServerApiUrl()` khi chạy SSR trên server.
+* **Root Cause 3 (RootLayout Canonical Leak & Split URL Signals):** Khai báo `alternates.canonical: '/'` ở `RootLayout` làm rò rỉ canonical sang trang con `(main)/[slug]`; link nội bộ dùng query param (`?xe=`, `?model=`, `?chuyenMuc=`, `?category=`, `?kieuDang=`) hoặc redirect `/tra-gop` cạnh tranh trực tiếp với clean route và JSON-LD Breadcrumb.
+* **Root Cause 4 (Pagination Cap & Build-Time Sitemap Freeze):** `sitemap.ts` gọi endpoint `/api/posts` phân trang mặc định (tối đa 50 bài) và thiếu `export const dynamic = 'force-dynamic'`, dễ đóng băng sitemap rỗng khi build offline.
+
+### Solution Patterns Đã Áp Dụng Thành Công:
+1. **Post-Mount URL Filter Sync Thay Cho `useSearchParams()` Trên Static Pages:** `HomeFilterContext.tsx` và `useCatalogFilters.ts` khởi tạo state an toàn `'all'` khi SSR, đọc `window.location.search` và lắng nghe `popstate` trong `useEffect`, đồng thời gỡ `<React.Suspense fallback={null}>` ở `/` và `/xe` để HTML SSR chứa 100% `<article>` và clean links.
+2. **Environment-Aware HttpClient Initialization:** Dùng `export const apiClient = new HttpClient()` (không hardcode `baseUrl`) để Server Components tự dùng `INTERNAL_API_URL`.
+3. **Canonical Consolidation + 301/308 Permanent Redirects:** Tách `/tra-gop` thành SEO Landing Page HTTP 200; xây `/tin-tuc/danh-muc/[slug]` khớp `BreadcrumbList`; redirect vĩnh viễn toàn bộ legacy query URL hợp lệ (Middleware 301 cho `/xe?kieuDang=...`, App Router `permanentRedirect` 308 cho `/gia-lan-banh?...` và `/tin-tuc?category|chuyenMuc=`); đặt `noindex, follow` cho tìm kiếm nội bộ (`?q=`/`?search=`).
+4. **Dedicated Uncapped Sitemap Endpoint + Canonical Filtering:** Tạo `GET /api/posts/sitemap` bỏ giới hạn 50 bài, kết hợp `isSelfCanonicalUrl()` và kiểm tra `!noIndex` trong `sitemap.ts` (`force-dynamic`).
+
+### 3. Cấu Trúc Nén Cho AI (Compressed Machine Metadata)
+```json
+{
+  "date": "2026-12-02",
+  "feature": "SEO-INDEXING-NORMALIZATION",
+  "category": "technical-seo-ssr",
+  "patterns_discovered": [
+    "PostMountUrlSyncNoBailoutPattern",
+    "EnvAwareServerHttpClientPattern",
+    "CleanCanonicalPermanentRedirectPattern",
+    "UncappedDynamicSitemapFilteringPattern"
+  ],
+  "impact_scope": ["apps/web", "apps/api", "apps/admin", "packages/core", "packages/types"],
+  "actionable_invariant": "Khong dung useSearchParams ben trong Suspense fallback={null} tren route tinh; khong dat canonical='/' trong RootLayout; sitemap phai force-dynamic, khong gioi han 50 bai, va loc noIndex + non-self canonical",
+  "tags": ["gsc", "canonical", "ssr-bailout", "suspense", "sitemap", "redirect-301", "redirect-308", "nextjs-16"]
+}
+```

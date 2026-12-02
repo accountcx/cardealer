@@ -28,6 +28,7 @@ export const carsService = {
           versions: (c.versions || []).map((v: any) => ({
             id: v.id,
             tenPhienBan: v.tenPhienBan,
+            slug: v.slug,
             giaNiemYet: Number(v.giaNiemYet || 0),
           })),
         }));

@@ -25,9 +25,13 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: `${settings.site.siteTitle} ${settings.site.titleSuffix}`,
     description: settings.site.defaultDescription,
+    alternates: {
+      canonical: '/',
+    },
     openGraph: {
       title: settings.site.siteTitle,
       description: settings.site.defaultDescription,
+      url: '/',
       images: [settings.site.defaultImage],
     },
   };
@@ -111,8 +115,7 @@ export default async function HomePage() {
         </section>
       )}
 
-      <React.Suspense fallback={null}>
-        <HomeFilterProvider
+      <HomeFilterProvider
           allCars={allCars}
           defaultFeaturedCars={limitedFeaturedCars}
           priceRanges={homepage.leadFilter.priceRanges}
@@ -135,8 +138,7 @@ export default async function HomePage() {
             config={homepage.rollingEstimateCallout}
             hotline={hotline}
           />
-        </HomeFilterProvider>
-      </React.Suspense>
+      </HomeFilterProvider>
 
       {/* Vị trí 5: Khối Cam kết đại lý 3S & Uy tín chuyên viên */}
       <SalerProfileSection

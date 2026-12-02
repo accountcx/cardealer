@@ -11,6 +11,7 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { getServerApiUrl } from '@cardealer/env';
 import { resolveRedirectChain, isScannerProbeRequest, type RedirectLookupItem } from '@cardealer/core';
+import { resolveSegmentSlugFromLegacyParam } from './lib/seo-redirects';
 
 // ============================================================================
 // 1. IN-MEMORY CACHE (HIGH-PERFORMANCE REDIRECT CACHE)
@@ -107,6 +108,22 @@ export async function middleware(request: NextRequest) {
   // Bỏ qua trang chủ và các đường dẫn hệ thống nội bộ
   if (pathname === '/' || pathname.startsWith('/api') || pathname.startsWith('/_next')) {
     return NextResponse.next();
+  }
+
+  // Điều hướng vĩnh viễn URL phân khúc kiểu cũ (/xe?kieuDang=SUV|MPV|Sedan) sang /dong-xe/[slug]
+  const normalizedPathname = pathname.replace(/\/+$/, '') || '/';
+  if (normalizedPathname === '/xe') {
+    const legacyKieuDang = request.nextUrl.searchParams.get('kieuDang');
+    const priceParam = request.nextUrl.searchParams.get('price');
+    if (legacyKieuDang && (!priceParam || priceParam === 'all')) {
+      const targetSegment = resolveSegmentSlugFromLegacyParam(legacyKieuDang);
+      if (targetSegment) {
+        const destinationUrl = new URL(`/dong-xe/${targetSegment}`, request.url);
+        const response = NextResponse.redirect(destinationUrl, 301);
+        response.headers.set('X-Redirected-By', 'Cardealer-Segment-301');
+        return response;
+      }
+    }
   }
 
   try {

@@ -15,7 +15,7 @@ export interface CarShowcaseCardProps {
 // 🧠 Mental Model: Client Component hiển thị thẻ xe trong Featured Showcase.
 // Tích hợp 2 nút hành động chuyển đổi cao:
 // 1. Nút phụ: "Chi Tiết" (chuyển /xe/[slug] xem thông số kỹ thuật).
-// 2. Nút chính: "Tính Giá Lăn Bánh" (dẫn thẳng sang /gia-lan-banh?model=[slug] tự động chọn xe).
+// 2. Nút chính: "Tính Giá Lăn Bánh" (dẫn thẳng sang /gia-lan-banh/[slug] tự động chọn xe & chuẩn SEO).
 export const CarShowcaseCard: React.FC<CarShowcaseCardProps> = ({ car }) => {
   // Tính toán khoảng giá từ các phiên bản
   const minPrice =
@@ -103,7 +103,7 @@ export const CarShowcaseCard: React.FC<CarShowcaseCardProps> = ({ car }) => {
           asChild
           className="h-auto flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-gradient-to-r from-[#002C6C] to-[#0072CE] hover:brightness-110 text-white text-xs font-bold shadow-md shadow-[#002C6C]/25 transition-all active:scale-[0.98] border-0"
         >
-          <Link href={`/gia-lan-banh?model=${car.slug}`}>
+          <Link href={`/gia-lan-banh/${car.slug}`}>
             <Calculator className="w-3.5 h-3.5 text-amber-300" />
             <span>Tính Giá Lăn Bánh</span>
           </Link>
