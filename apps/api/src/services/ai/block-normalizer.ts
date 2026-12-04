@@ -1,37 +1,53 @@
 import type { FullArticleBlock, AiCarSummary } from '@cardealer/types';
+import { findCarSlugAlias } from '@cardealer/core';
 
-const SEGMENT_SLUGS = new Set(['sedan', 'suv', 'mpv', 'hatchback', 'ev']);
+const SEGMENT_SLUGS = new Set(['sedan', 'suv', 'mpv', 'hatchback', 'xe-dien']);
+const SEGMENT_ALIASES: Record<string, string> = {
+  ev: 'xe-dien',
+  electric: 'xe-dien',
+};
 const UNSAFE_PROTOCOL_RE = /^(?:javascript|data|vbscript):/i;
 
 function resolveKnownCarSlug(rawSlug: string, availableCars?: AiCarSummary[]): string | null {
-  if (!availableCars || availableCars.length === 0) return rawSlug;
-  const normalized = rawSlug.toLowerCase().trim();
-  const stripped = normalized.replace(/^hyundai-/, '');
-  const matched = availableCars.find((c) => {
-    const carSlug = c.slug.toLowerCase();
-    return carSlug === normalized || carSlug === stripped || `hyundai-${carSlug}` === normalized;
-  });
-  return matched ? matched.slug : null;
+  if (!availableCars || availableCars.length === 0) {
+    const normalized = rawSlug.toLowerCase().trim();
+    return normalized && normalized !== 'dong-xe' ? rawSlug.trim() : null;
+  }
+  return findCarSlugAlias(availableCars, rawSlug);
 }
 
 function sanitizeInternalHref(rawUrl: string, availableCars?: AiCarSummary[]): string | null {
   const url = rawUrl.trim();
   if (!url || UNSAFE_PROTOCOL_RE.test(url)) return null;
 
-  if (availableCars && availableCars.length > 0) {
-    const carMatch = url.match(/^\/xe\/([^/?#]+)(.*)$/);
-    if (carMatch) {
-      const resolved = resolveKnownCarSlug(carMatch[1], availableCars);
-      return resolved ? `/xe/${resolved}${carMatch[2]}` : null;
-    }
+  // Loại bỏ đường dẫn rỗng hoặc bịa đặt dạng /xe/dong-xe, /dong-xe/
+  if (/^\/(?:xe\/dong-xe|dong-xe)\/?(?:[?#].*)?$/i.test(url)) {
+    return null;
+  }
 
-    const segmentOrCarMatch = url.match(/^\/dong-xe\/([^/?#]+)(.*)$/);
-    if (segmentOrCarMatch) {
-      const slug = segmentOrCarMatch[1].toLowerCase();
-      if (SEGMENT_SLUGS.has(slug)) return url;
-      const resolved = resolveKnownCarSlug(slug, availableCars);
-      return resolved ? `/dong-xe/${resolved}${segmentOrCarMatch[2]}` : null;
+  const segmentOrCarMatch = url.match(/^\/dong-xe\/([^/?#]+)(.*)$/);
+  if (segmentOrCarMatch) {
+    const slug = segmentOrCarMatch[1].toLowerCase();
+    const mappedSegment = SEGMENT_ALIASES[slug];
+    if (mappedSegment) {
+      return `/dong-xe/${mappedSegment}${segmentOrCarMatch[2]}`;
     }
+    if (SEGMENT_SLUGS.has(slug)) return url;
+
+    const resolved = resolveKnownCarSlug(slug, availableCars);
+    return resolved ? `/xe/${resolved}${segmentOrCarMatch[2]}` : null;
+  }
+
+  const carMatch = url.match(/^\/xe\/([^/?#]+)(.*)$/);
+  if (carMatch) {
+    const resolved = resolveKnownCarSlug(carMatch[1], availableCars);
+    return resolved ? `/xe/${resolved}${carMatch[2]}` : null;
+  }
+
+  const calcMatch = url.match(/^\/gia-lan-banh\/([^/?#]+)(.*)$/);
+  if (calcMatch) {
+    const resolved = resolveKnownCarSlug(calcMatch[1], availableCars);
+    return resolved ? `/gia-lan-banh/${resolved}${calcMatch[2]}` : null;
   }
 
   return url;
@@ -61,15 +77,11 @@ export function convertHtmlLinksToMarkdown(text: string, availableCars?: AiCarSu
     }
   );
 
-  // 2. Loại bỏ các link Markdown trỏ tới xe không có thật trong showroom (ví dụ [Ford Everest](/xe/ford-everest))
-  if (availableCars && availableCars.length > 0) {
-    return withMarkdownLinks.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (fullMatch, anchor, rawUrl) => {
-      const safeHref = sanitizeInternalHref(String(rawUrl), availableCars);
-      return safeHref ? `[${anchor}](${safeHref})` : String(anchor);
-    });
-  }
-
-  return withMarkdownLinks;
+  // 2. Chuẩn hóa và loại bỏ các link Markdown không hợp lệ hoặc trỏ tới xe không có thật trong showroom
+  return withMarkdownLinks.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_fullMatch, anchor, rawUrl) => {
+    const safeHref = sanitizeInternalHref(String(rawUrl), availableCars);
+    return safeHref ? `[${anchor}](${safeHref})` : String(anchor);
+  });
 }
 
 // WHY: Chuẩn hóa từng block bài viết trả về từ AI, chống runtime TypeError (undefined values) và bổ sung dữ liệu thực tế từ Showroom.
@@ -157,17 +169,18 @@ export function normalizeArticleBlock(
 
   // 2. Tự động làm giàu khối xe liên quan (relatedCar) từ kho xe Showroom
   if (blk.type === 'relatedCar' && availableCars && availableCars.length > 0) {
+    const aliasedSlug = findCarSlugAlias(availableCars, blk.carSlug);
     const matched =
       availableCars.find(
         (c) =>
-          (blk.carSlug && c.slug === blk.carSlug) ||
+          (aliasedSlug && c.slug === aliasedSlug) ||
           (blk.carName && c.tenXe.toLowerCase().includes(blk.carName.toLowerCase()))
       ) || availableCars[0];
 
     return {
       ...blk,
       carName: matched?.tenXe || blk.carName || 'Hyundai Accent',
-      carSlug: matched?.slug || blk.carSlug || 'hyundai-accent',
+      carSlug: matched?.slug || aliasedSlug || blk.carSlug || 'accent',
       carPrice: matched?.minPrice || matched?.giaNiemYetTu || blk.carPrice || 439000000,
       carImage: matched?.anhDaiDienUrl || blk.carImage || '',
       seatCount: blk.seatCount || (matched?.seatRange ? parseInt(matched.seatRange, 10) : 5) || 5,

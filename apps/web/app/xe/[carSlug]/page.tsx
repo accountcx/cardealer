@@ -1,12 +1,12 @@
 import React, { Suspense } from 'react';
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
 import Link from 'next/link';
 import { Sparkles, ChevronRight } from 'lucide-react';
 import { getCarBySlug, getCatalogCars } from '@/services/cars.service';
 import { SmartCarCard } from '@/app/xe/components/SmartCarCard';
 import { getStorefrontSettings } from '@/services/settings.service';
-import { generateCarJsonLd, sanitizeJsonLd } from '@cardealer/core';
+import { findCarSlugAlias, generateCarJsonLd, sanitizeJsonLd } from '@cardealer/core';
 import { getSiteUrl } from '@cardealer/env';
 import { BulkSettingsSchema, type CarCatalogItem } from '@cardealer/types';
 import { CarDetailView, type ConsultantInfo } from './components/CarDetailView';
@@ -123,8 +123,12 @@ export default async function CarDetailPage({ params, searchParams }: PageProps)
   // Đảm bảo settings luôn có đầy đủ cấu hình theo schema chuẩn
   const safeSettings = settings || BulkSettingsSchema.parse({});
 
-  // 404 Guard: Nếu không tìm thấy xe hoặc xe chưa xuất bản -> Trả về mã HTTP 404 thực thể (C-07)
+  // 404 Guard: Nếu không khớp trực tiếp nhưng khớp alias (vd /xe/santafe, /xe/hyundai-santa-fe) -> 308 về slug chuẩn; ngược lại -> 404
   if (!car || car.status !== 'published') {
+    const aliasedSlug = findCarSlugAlias(allCars, carSlug);
+    if (aliasedSlug && aliasedSlug !== carSlug) {
+      permanentRedirect(`/xe/${aliasedSlug}`);
+    }
     notFound();
   }
 

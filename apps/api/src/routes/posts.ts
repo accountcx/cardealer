@@ -13,6 +13,7 @@ import {
 import {
   calculateReadingTimeAndWordCount,
   extractTextFromTiptap,
+  resolveCanonicalAfterSlugChange,
   slugifyVietnamese,
 } from "@cardealer/core";
 import { authenticateAdmin } from "../middleware/rbac";
@@ -1198,9 +1199,24 @@ export async function handlePostRoutes(
       }
 
       // 🧠 Tự Động Tạo 301 Redirect nếu Slug thay đổi (Bảo toàn 100% PageRank)
+      // Đồng thời dọn canonicalUrl cũ nếu đang trỏ về chính slug cũ để tránh vòng lặp 200 -> canonical -> 301
+      let resolvedCanonicalUpdate: string | null | undefined =
+        updateData.canonicalUrl;
       if (updateData.slug && updateData.slug !== existingPost.slug) {
         const oldPath = `/tin-tuc/${existingPost.slug}`;
         const newPath = `/tin-tuc/${updateData.slug}`;
+        const currentCanonical =
+          updateData.canonicalUrl !== undefined
+            ? updateData.canonicalUrl
+            : existingPost.canonicalUrl;
+        const nextCanonical = resolveCanonicalAfterSlugChange(
+          currentCanonical,
+          existingPost.slug,
+          updateData.slug,
+        );
+        if (nextCanonical !== currentCanonical) {
+          resolvedCanonicalUpdate = nextCanonical;
+        }
 
         try {
           await db
@@ -1327,8 +1343,8 @@ export async function handlePostRoutes(
           ...(updateData.metaDescription !== undefined
             ? { metaDescription: updateData.metaDescription }
             : {}),
-          ...(updateData.canonicalUrl !== undefined
-            ? { canonicalUrl: updateData.canonicalUrl }
+          ...(resolvedCanonicalUpdate !== undefined
+            ? { canonicalUrl: resolvedCanonicalUpdate }
             : {}),
           ...(updateData.noIndex !== undefined
             ? { noIndex: updateData.noIndex }

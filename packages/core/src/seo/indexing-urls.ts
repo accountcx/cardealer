@@ -25,6 +25,66 @@ export function findExactPublishedCarSlug(
 }
 
 /**
+ * Khớp slug dòng xe theo alias phổ biến từ AI/link cũ (vd: `hyundai-santa-fe`, `santafe` -> `santa-fe`, `grandi10` -> `grand-i10`).
+ * Chỉ khớp với danh sách xe đã xuất bản (nếu có trường status).
+ */
+export function findCarSlugAlias(
+  cars: Array<{ slug?: string | null; status?: string | null }>,
+  rawSlug?: string | null
+): string | null {
+  if (!rawSlug) return null;
+  const clean = rawSlug.trim().toLowerCase();
+  if (!clean) return null;
+
+  const stripped = clean.replace(/^hyundai-/, '');
+  const compact = stripped.replace(/-/g, '');
+
+  const publishedCars = cars.filter((car) => !car.status || car.status === 'published');
+  const matched = publishedCars.find((car) => {
+    const carSlug = car.slug?.trim().toLowerCase();
+    if (!carSlug) return false;
+    return (
+      carSlug === clean ||
+      carSlug === stripped ||
+      `hyundai-${carSlug}` === clean ||
+      carSlug.replace(/-/g, '') === compact
+    );
+  });
+
+  return matched?.slug || null;
+}
+
+/**
+ * Khi đổi slug bài viết, nếu canonicalUrl đang trỏ về chính slug cũ (`/tin-tuc/${oldSlug}`),
+ * trả về `null` để bài viết dùng self-canonical mới, tránh vòng lặp `200 -> canonical -> 301`.
+ */
+export function resolveCanonicalAfterSlugChange(
+  currentCanonical: string | null | undefined,
+  oldSlug: string,
+  newSlug: string,
+  siteUrl = 'https://xehyundaivinh.com'
+): string | null | undefined {
+  if (currentCanonical === undefined || currentCanonical === null) return currentCanonical;
+  const trimmed = currentCanonical.trim();
+  if (!trimmed || !oldSlug || oldSlug === newSlug) return currentCanonical;
+
+  const cleanBase = siteUrl.replace(/\/+$/, '');
+  const oldPath = `/tin-tuc/${oldSlug.replace(/^\/+|\/+$/g, '')}`;
+
+  try {
+    const parsed = new URL(trimmed, cleanBase);
+    const base = new URL(cleanBase);
+    if (parsed.origin === base.origin && parsed.pathname.replace(/\/+$/, '') === oldPath) {
+      return null;
+    }
+  } catch {
+    // Giữ nguyên nếu canonical không parse được
+  }
+
+  return currentCanonical;
+}
+
+/**
  * Sinh URL đích chuẩn SEO `/gia-lan-banh/[carSlug]` kèm hash `#tra-gop` (nếu có),
  * giúp giữ trọn vẹn trải nghiệm Tab & Phiên bản mà không sinh URL query trùng lặp cho Googlebot.
  */

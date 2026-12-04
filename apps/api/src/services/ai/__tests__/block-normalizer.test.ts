@@ -17,7 +17,18 @@ describe('AI Link Normalization (Markdown vs HTML <a>)', () => {
 
     assert.equal(
       result,
-      'Tham khảo bảng giá tại [thời điểm.](/dong-xe/grand-i10) và công cụ [dự toán lăn bánh](/gia-lan-banh).'
+      'Tham khảo bảng giá tại [thời điểm.](/xe/grand-i10) và công cụ [dự toán lăn bánh](/gia-lan-banh).'
+    );
+  });
+
+  it('chuẩn hóa link alias xe (/xe/santafe, /dong-xe/ev) và gỡ link rác (/xe/dong-xe)', () => {
+    const raw =
+      'Xem <a href="/xe/santafe">Santa Fe</a>, <a href="/dong-xe/ev">xe điện</a> và <a href="/xe/dong-xe">danh mục lỗi</a>.';
+    const result = convertHtmlLinksToMarkdown(raw, mockCars);
+
+    assert.equal(
+      result,
+      'Xem [Santa Fe](/xe/santa-fe), [xe điện](/dong-xe/xe-dien) và danh mục lỗi.'
     );
   });
 
@@ -71,7 +82,7 @@ describe('AI Link Normalization (Markdown vs HTML <a>)', () => {
     const doc = convertFullArticleBlocksToTiptap([
       {
         type: 'paragraph',
-        content: 'Cập nhật giá tại [thời điểm.](/dong-xe/grand-i10) hôm nay.',
+        content: 'Cập nhật giá tại [thời điểm.](/xe/grand-i10) hôm nay.',
       },
     ]);
 
@@ -82,7 +93,7 @@ describe('AI Link Normalization (Markdown vs HTML <a>)', () => {
       {
         type: 'text',
         text: 'thời điểm.',
-        marks: [{ type: 'link', attrs: { href: '/dong-xe/grand-i10' } }],
+        marks: [{ type: 'link', attrs: { href: '/xe/grand-i10' } }],
       },
       { type: 'text', text: ' hôm nay.' },
     ]);

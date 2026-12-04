@@ -112,6 +112,20 @@ export async function middleware(request: NextRequest) {
 
   // Điều hướng vĩnh viễn URL phân khúc kiểu cũ (/xe?kieuDang=SUV|MPV|Sedan) sang /dong-xe/[slug]
   const normalizedPathname = pathname.replace(/\/+$/, '') || '/';
+  if (normalizedPathname === '/du-toan-lan-banh') {
+    const destinationUrl = new URL('/gia-lan-banh', request.url);
+    const response = NextResponse.redirect(destinationUrl, 301);
+    response.headers.set('X-Redirected-By', 'Cardealer-Legacy-301');
+    return response;
+  }
+
+  if (normalizedPathname === '/dong-xe/ev' || normalizedPathname === '/dong-xe/electric') {
+    const destinationUrl = new URL('/dong-xe/xe-dien', request.url);
+    const response = NextResponse.redirect(destinationUrl, 301);
+    response.headers.set('X-Redirected-By', 'Cardealer-Segment-301');
+    return response;
+  }
+
   if (normalizedPathname === '/xe') {
     const legacyKieuDang = request.nextUrl.searchParams.get('kieuDang');
     const priceParam = request.nextUrl.searchParams.get('price');

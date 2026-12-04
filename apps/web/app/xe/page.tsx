@@ -36,7 +36,7 @@ export async function generateMetadata(): Promise<Metadata> {
       type: 'website',
       images: [
         {
-          url: '/images/og-catalog.webp',
+          url: '/images/og-image.jpg',
           width: 1200,
           height: 630,
           alt: `Danh mục xe Hyundai tại ${showroom}`,

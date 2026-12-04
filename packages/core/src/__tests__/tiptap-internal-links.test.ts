@@ -178,5 +178,41 @@ describe('Tiptap Internal Links Engine (US-04)', () => {
       expect(html).not.toContain('<img src=x');
       expect(html).toContain('&lt;img src=x onerror=alert(1)&gt;');
     });
+
+    it('render Markdown links an toàn trong faqBlock và calloutBlock và chặn XSS', () => {
+      const doc = {
+        type: 'doc',
+        content: [
+          {
+            type: 'calloutBlock',
+            attrs: {
+              type: 'info',
+              title: 'Gợi ý',
+              content: 'Xem [Hyundai Creta](/xe/creta) và [XSS](javascript:alert(1)).',
+            },
+          },
+          {
+            type: 'faqBlock',
+            attrs: {
+              title: 'Hỏi đáp',
+              questions: [
+                {
+                  question: 'Xem xe ở đâu?',
+                  answer: 'Tham khảo [Hyundai Santa Fe](/xe/santa-fe) hoặc <script>alert(1)</script>.',
+                },
+              ],
+            },
+          },
+        ],
+      };
+
+      const html = convertTiptapToHtml(doc);
+      expect(html).toContain('href="/xe/creta"');
+      expect(html).toContain('href="/xe/santa-fe"');
+      expect(html).toContain('href="#"');
+      expect(html).not.toContain('javascript:alert');
+      expect(html).not.toContain('<script>');
+      expect(html).not.toContain('[Hyundai Creta](/xe/creta)');
+    });
   });
 });

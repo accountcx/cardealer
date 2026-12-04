@@ -1,8 +1,8 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
 import { getSiteUrl } from '@cardealer/env';
-import { sanitizeJsonLd } from '@cardealer/core';
+import { findCarSlugAlias, sanitizeJsonLd } from '@cardealer/core';
 import CalculatorMasterView from '@/components/calculator/CalculatorMasterView';
 import { ModelCalculatorLinks } from '@/components/calculator/ModelCalculatorLinks';
 import { Breadcrumbs } from '@/components/layout/Breadcrumbs';
@@ -90,6 +90,10 @@ export default async function ProgrammaticGiaLanBanhPage(
   ]);
 
   if (!car || car.status !== 'published') {
+    const aliasedSlug = findCarSlugAlias(cars, carSlug);
+    if (aliasedSlug && aliasedSlug !== carSlug) {
+      permanentRedirect(`/gia-lan-banh/${aliasedSlug}`);
+    }
     notFound();
   }
 

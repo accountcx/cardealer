@@ -3,8 +3,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   buildCalculatorRedirectTarget,
+  findCarSlugAlias,
   findExactPublishedCarSlug,
   isSelfCanonicalUrl,
+  resolveCanonicalAfterSlugChange,
   resolveSegmentSlugFromEntries,
 } from '../seo/indexing-urls';
 
@@ -62,6 +64,41 @@ describe('SEO Indexing & Canonical Normalization Suite (GSC Coverage Drilldown R
       expect(isSelfCanonicalUrl('https://xehyundaivinh.com/tin-tuc/bai-1/', '/tin-tuc/bai-1', base)).toBe(true);
       expect(isSelfCanonicalUrl('/tin-tuc/bai-khac', '/tin-tuc/bai-1', base)).toBe(false);
       expect(isSelfCanonicalUrl('https://external.example.com/post', '/tin-tuc/bai-1', base)).toBe(false);
+    });
+
+    it('findCarSlugAlias khớp alias phổ biến (santafe, hyundai-santa-fe, grandi10) và bỏ qua xe chưa published', () => {
+      const carsWithStatus = [
+        { slug: 'santa-fe', status: 'published' },
+        { slug: 'grand-i10', status: 'published' },
+        { slug: 'creta', status: 'published' },
+        { slug: 'draft-car', status: 'draft' },
+      ];
+      expect(findCarSlugAlias(carsWithStatus, 'santafe')).toBe('santa-fe');
+      expect(findCarSlugAlias(carsWithStatus, 'hyundai-santa-fe')).toBe('santa-fe');
+      expect(findCarSlugAlias(carsWithStatus, 'hyundai-creta')).toBe('creta');
+      expect(findCarSlugAlias(carsWithStatus, 'grandi10')).toBe('grand-i10');
+      expect(findCarSlugAlias(carsWithStatus, 'draft-car')).toBeNull();
+      expect(findCarSlugAlias(carsWithStatus, 'ford-everest')).toBeNull();
+    });
+
+    it('resolveCanonicalAfterSlugChange xóa canonical cũ khi trỏ về slug cũ nhưng giữ canonical ngoại lai', () => {
+      expect(
+        resolveCanonicalAfterSlugChange(
+          'https://xehyundaivinh.com/tin-tuc/slug-cu',
+          'slug-cu',
+          'slug-moi'
+        )
+      ).toBeNull();
+      expect(
+        resolveCanonicalAfterSlugChange('/tin-tuc/slug-cu/', 'slug-cu', 'slug-moi')
+      ).toBeNull();
+      expect(
+        resolveCanonicalAfterSlugChange(
+          'https://external.example.com/tin-tuc/slug-cu',
+          'slug-cu',
+          'slug-moi'
+        )
+      ).toBe('https://external.example.com/tin-tuc/slug-cu');
     });
   });
 

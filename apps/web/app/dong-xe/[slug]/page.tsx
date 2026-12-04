@@ -1,10 +1,10 @@
 import React from 'react';
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
 import Link from 'next/link';
 import { ShieldCheck, Sparkles, ChevronRight, Car, PhoneCall, RefreshCcw } from 'lucide-react';
 import type { CarCatalogItem } from '@cardealer/types';
-import { sanitizeJsonLd } from '@cardealer/core';
+import { findCarSlugAlias, sanitizeJsonLd } from '@cardealer/core';
 import { Breadcrumbs } from '@/components/layout/Breadcrumbs';
 import { getCatalogCars } from '@/services/cars.service';
 import { getStorefrontSettings } from '@/services/settings.service';
@@ -95,8 +95,23 @@ export default async function SegmentPage({ params }: SegmentPageProps) {
   const { slug } = await params;
   const config = getSegmentConfig(slug);
 
-  // Chốt chặn bảo vệ: Nếu slug không nằm trong whitelist -> Kích hoạt trang 404 chuẩn của Next.js
+  // Chốt chặn bảo vệ: Nếu slug là alias phân khúc (ev) hoặc nhầm slug dòng xe (/dong-xe/creta) -> 308 redirect; còn lại -> 404
   if (!config) {
+    const normalizedSlug = slug.trim().toLowerCase();
+    if (normalizedSlug === 'ev' || normalizedSlug === 'electric') {
+      permanentRedirect('/dong-xe/xe-dien');
+    }
+
+    try {
+      const cars = await getCatalogCars();
+      const matchedCarSlug = findCarSlugAlias(cars, slug);
+      if (matchedCarSlug) {
+        permanentRedirect(`/xe/${matchedCarSlug}`);
+      }
+    } catch {
+      // Fallback sang 404 nếu API lỗi
+    }
+
     notFound();
   }
 

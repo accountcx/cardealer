@@ -1,4 +1,5 @@
 import { slugifyVietnamese } from './extractor';
+import { parseTextToTiptapContent } from './markdown-links';
 import { isInternalLink } from '../seo/score';
 
 export interface ConvertTiptapOptions {
@@ -96,7 +97,9 @@ export function convertTiptapToHtml(doc: any, options?: ConvertTiptapOptions): s
           const rawType = (node.attrs?.type as string) || 'info';
           const type = ['info', 'warning', 'success', 'note'].includes(rawType) ? rawType : 'info';
           const title = escapeHtml(node.attrs?.title || '');
-          const content = node.attrs?.content ? escapeHtml(node.attrs.content) : innerHtml;
+          const content = node.attrs?.content
+            ? renderNodes(parseTextToTiptapContent(String(node.attrs.content)))
+            : innerHtml;
 
           let borderClass = 'border-blue-600';
           let bgClass = 'bg-blue-50';
@@ -358,7 +361,7 @@ export function convertTiptapToHtml(doc: any, options?: ConvertTiptapOptions): s
                 <span class="w-6 h-6 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center text-xs shrink-0 font-bold">${i + 1}</span>
                 ${escapeHtml(q.question || 'Câu hỏi')}
               </div>
-              <p class="text-slate-600 text-sm pl-8 leading-relaxed whitespace-pre-line">${escapeHtml(q.answer || 'Nội dung câu trả lời đang được cập nhật...')}</p>
+              <p class="text-slate-600 text-sm pl-8 leading-relaxed whitespace-pre-line">${renderNodes(parseTextToTiptapContent(q.answer || 'Nội dung câu trả lời đang được cập nhật...'))}</p>
             </div>`
             )
             .join('');

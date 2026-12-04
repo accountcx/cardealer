@@ -231,28 +231,30 @@ export function NewsHubView({
               </Button>
             </Link>
 
-            {categories.map((cat) => {
-              const isActive = activeCategory?.slug === cat.slug;
-              return (
-                <Link
-                  key={cat.id}
-                  href={`/tin-tuc/danh-muc/${encodeURIComponent(cat.slug)}`}
-                >
-                  <Button
-                    type="button"
-                    variant={isActive ? 'accent' : 'secondary'}
-                    size="sm"
-                    className={`h-10 px-4 rounded-xl text-xs md:text-sm font-semibold transition-all ${
-                      isActive
-                        ? 'bg-[#0072CE] text-white shadow-lg shadow-[#0072CE]/30'
-                        : 'bg-white/10 text-slate-300 hover:bg-white/20 border border-white/10'
-                    }`}
+            {categories
+              .filter((cat) => (cat.postCount ?? 1) > 0 || activeCategory?.slug === cat.slug)
+              .map((cat) => {
+                const isActive = activeCategory?.slug === cat.slug;
+                return (
+                  <Link
+                    key={cat.id}
+                    href={`/tin-tuc/danh-muc/${encodeURIComponent(cat.slug)}`}
                   >
-                    {cat.tenChuyenMuc}
-                  </Button>
-                </Link>
-              );
-            })}
+                    <Button
+                      type="button"
+                      variant={isActive ? 'accent' : 'secondary'}
+                      size="sm"
+                      className={`h-10 px-4 rounded-xl text-xs md:text-sm font-semibold transition-all ${
+                        isActive
+                          ? 'bg-[#0072CE] text-white shadow-lg shadow-[#0072CE]/30'
+                          : 'bg-white/10 text-slate-300 hover:bg-white/20 border border-white/10'
+                      }`}
+                    >
+                      {cat.tenChuyenMuc}
+                    </Button>
+                  </Link>
+                );
+              })}
           </div>
         </div>
       </section>
