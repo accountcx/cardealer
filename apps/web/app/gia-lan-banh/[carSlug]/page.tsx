@@ -2,7 +2,13 @@ import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { getSiteUrl } from '@cardealer/env';
-import { findCarSlugAlias, sanitizeJsonLd } from '@cardealer/core';
+import {
+  buildRollingCostMetadata,
+  findCarSlugAlias,
+  formatCarFullName,
+  resolveStorefrontContact,
+  sanitizeJsonLd,
+} from '@cardealer/core';
 import CalculatorMasterView from '@/components/calculator/CalculatorMasterView';
 import { ModelCalculatorLinks } from '@/components/calculator/ModelCalculatorLinks';
 import { Breadcrumbs } from '@/components/layout/Breadcrumbs';
@@ -38,8 +44,7 @@ export async function generateMetadata({
       };
     }
 
-    const title = `Bảng Giá Lăn Bánh Xe ${car.tenXe} 2026 Mới Nhất | Xe Hyundai Vinh`;
-    const description = `Dự toán chi phí lăn bánh trọn gói xe ${car.tenXe} 2026 tại Nghệ An & Hà Tĩnh: Giá niêm yết, lệ phí trước bạ, phí biển số, bảo hiểm và ưu đãi trả góp tốt nhất.`;
+    const { title, description } = buildRollingCostMetadata(car);
     const canonicalUrl = `/gia-lan-banh/${car.slug}`;
 
     return {
@@ -97,8 +102,8 @@ export default async function ProgrammaticGiaLanBanhPage(
     notFound();
   }
 
-  const hotline = settings.contact.hotlineKinhDoanh || '0981.234.567';
-  const zaloUrl = settings.contact.sellerZalo || 'https://zalo.me/0981234567';
+  const { hotline, zaloUrl } = resolveStorefrontContact(settings);
+  const carName = formatCarFullName(car.tenXe);
   const siteUrl = getSiteUrl();
 
   const lowestPrice = car.versions?.[0]?.giaNiemYet || 500000000;
@@ -111,7 +116,7 @@ export default async function ProgrammaticGiaLanBanhPage(
         '@type': 'WebApplication',
         '@id': `${siteUrl}/gia-lan-banh/${car.slug}#app`,
         url: `${siteUrl}/gia-lan-banh/${car.slug}`,
-        name: `Bảng Tính Giá Lăn Bánh Xe Hyundai ${car.tenXe} 2026`,
+        name: `Bảng Tính Giá Lăn Bánh Xe ${carName} 2026`,
         applicationCategory: 'FinanceApplication',
         operatingSystem: 'All',
         browserRequirements: 'Requires JavaScript. Requires HTML5.',
@@ -119,9 +124,9 @@ export default async function ProgrammaticGiaLanBanhPage(
       {
         '@type': 'Product',
         '@id': `${siteUrl}/gia-lan-banh/${car.slug}#product`,
-        name: `Hyundai ${car.tenXe} 2026`,
+        name: `${carName} 2026`,
         image: car.anhDaiDienUrl ? `${siteUrl}${car.anhDaiDienUrl}` : undefined,
-        description: `Dự toán chi phí lăn bánh trọn gói xe Hyundai ${car.tenXe} 2026 tại Nghệ An & Hà Tĩnh.`,
+        description: `Dự toán chi phí lăn bánh trọn gói xe ${carName} 2026 tại Nghệ An & Hà Tĩnh.`,
         brand: {
           '@type': 'Brand',
           name: 'Hyundai',
@@ -157,7 +162,7 @@ export default async function ProgrammaticGiaLanBanhPage(
           {
             '@type': 'ListItem',
             position: 3,
-            name: `Hyundai ${car.tenXe}`,
+            name: carName,
             item: `${siteUrl}/gia-lan-banh/${car.slug}`,
           },
         ],
@@ -191,7 +196,7 @@ export default async function ProgrammaticGiaLanBanhPage(
 
           <div className="mt-2 sm:mt-4 space-y-1 sm:space-y-2">
             <h1 className="text-xl sm:text-3xl font-extrabold tracking-tight text-white drop-shadow-sm">
-              Dự Toán Giá Lăn Bánh Xe Hyundai {car.tenXe}
+              Giá Lăn Bánh {carName} Tại Nghệ An &amp; Hà Tĩnh
             </h1>
             <p className="text-xs sm:text-sm text-sky-100/90 max-w-2xl leading-relaxed">
               Chi tiết các khoản thuế trước bạ, phí cấp biển số và dự toán tiền lãi trả góp hàng tháng cho tất cả phiên bản {car.tenXe} tại Nghệ An &amp; Hà Tĩnh.

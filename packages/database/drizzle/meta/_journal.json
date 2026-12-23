@@ -64,6 +64,13 @@
       "when": 1793761989881,
       "tag": "0008_brave_marten_broadcloak",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798045010865,
+      "tag": "0009_car_page_seo",
+      "breakpoints": true
     }
   ]
 }

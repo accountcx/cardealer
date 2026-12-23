@@ -84,7 +84,7 @@ function createPostDoc(blocks: any[]): any {
             buttonText: b.ctaButtonText || 'Gọi Hotline Nhận Ưu Đãi',
             actionType: b.ctaActionType || 'hotline',
             customUrl: b.ctaCustomUrl || '',
-            phoneNumber: b.ctaPhone || '0942398688',
+            phoneNumber: b.ctaPhone || '' /* trống = dùng hotline trong Admin Settings */,
             subtext: b.ctaSubtext || 'Tư vấn tận tâm - Nhận báo giá lăn bánh kèm ưu đãi tốt nhất',
             variant: b.ctaVariant || 'red',
           },
@@ -225,7 +225,6 @@ const seoPostsData = [
         type: 'ctaButton',
         ctaButtonText: 'Nhận Báo Giá Lăn Bánh Trọn Gói',
         ctaActionType: 'hotline',
-        ctaPhone: '0942398688',
         ctaSubtext: 'Liên hệ tư vấn viên để nhận báo giá ưu đãi tốt nhất ngay hôm nay',
         ctaVariant: 'red',
       },
@@ -371,7 +370,6 @@ const seoPostsData = [
         type: 'ctaButton',
         ctaButtonText: 'Đăng Ký Lái Thử Santa Fe Tại Vinh',
         ctaActionType: 'hotline',
-        ctaPhone: '0942398688',
         ctaSubtext: 'Trải nghiệm lái thử xe thực tế tận nhà hoàn toàn miễn phí',
         ctaVariant: 'red',
       },
@@ -502,7 +500,6 @@ const seoPostsData = [
         type: 'ctaButton',
         ctaButtonText: 'Tư Vấn Gói Vay Lãi Suất Tốt Nhất',
         ctaActionType: 'hotline',
-        ctaPhone: '0942398688',
         ctaSubtext: 'Bảo mật thông tin - Hỗ trợ chứng minh thu nhập linh hoạt',
         ctaVariant: 'red',
       },
@@ -633,7 +630,6 @@ const seoPostsData = [
         type: 'ctaButton',
         ctaButtonText: 'Nhận Báo Giá Lăn Bánh Kèm Khuyến Mại',
         ctaActionType: 'hotline',
-        ctaPhone: '0942398688',
         ctaSubtext: 'Chuyên viên hỗ trợ đăng ký biển số và bấm biển đẹp tận tình',
         ctaVariant: 'red',
       },
@@ -772,7 +768,6 @@ const seoPostsData = [
         type: 'ctaButton',
         ctaButtonText: 'Đặt Lịch Hẹn Bảo Dưỡng Ngay',
         ctaActionType: 'hotline',
-        ctaPhone: '0942398688',
         ctaSubtext: 'Ưu tiên tiếp nhận ngay - Tặng voucher giảm 10% công bảo dưỡng',
         ctaVariant: 'emerald',
       },
@@ -798,6 +793,10 @@ const seoPostsData = [
   },
 ];
 
+// WHY: Script này từng ghi đè tiêu đề, nội dung và trạng thái của bài đã có. Mặc định giờ chỉ thêm bài còn thiếu;
+// muốn ghi đè phải chủ động truyền --overwrite (sau khi đã chạy backup-admin-data.ts).
+const OVERWRITE_EXISTING = process.argv.includes('--overwrite');
+
 async function seedSeoPosts() {
   console.log('🚀 Bắt đầu tạo 5 bài viết chuẩn SEO Real-Time...');
 
@@ -811,7 +810,6 @@ async function seedSeoPosts() {
         email: 'admin@cardealer.com',
         passwordHash: 'password-hash',
         fullName: 'Ban Biên Tập Hyundai Nghệ An',
-        phone: '0942398688',
         role: 'admin',
         status: 'active',
       })
@@ -899,7 +897,9 @@ async function seedSeoPosts() {
       where: eq(schema.posts.slug, postData.slug),
     });
 
-    if (existing) {
+    if (existing && !OVERWRITE_EXISTING) {
+      console.log(`   ⏭️  Bài đã tồn tại, giữ nguyên nội dung admin (ID: ${existing.id})`);
+    } else if (existing) {
       console.log(`   🔄 Cập nhật bài viết hiện có ID: ${existing.id}`);
       await db
         .update(schema.posts)

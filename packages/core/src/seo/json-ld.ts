@@ -8,6 +8,7 @@
 // - Product & Car: AggregateOffer, warranty 5 năm.
 
 import type { Car, CarCatalogItem, CarDetail } from '@cardealer/types';
+import { formatCarFullName } from './car-metadata';
 import {
   extractFaqsFromTiptap,
   extractVideosFromTiptap,
@@ -876,7 +877,7 @@ export function generateCatalogJsonLd(cars: (CarCatalogItem | Car)[], siteUrl: s
           description:
             sanitizePromotionSummary(car.promotionSummary) ||
             ('moTaChung' in car ? sanitizePromotionSummary((car as any).moTaChung) : null) ||
-            `Bảng giá xe Hyundai ${car.tenXe} mới nhất`,
+            `Bảng giá xe ${formatCarFullName(car.tenXe)} mới nhất`,
           brand: {
             '@type': 'Brand',
             name: 'Hyundai',

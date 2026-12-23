@@ -12,11 +12,9 @@ import { FeaturedCarsSection } from "../components/home/FeaturedCarsSection";
 import { RollingEstimateCalloutBanner } from "../components/home/RollingEstimateCalloutBanner";
 import { SalerProfileSection } from "../components/home/SalerProfileSection";
 import { DeliveryStoriesSection } from "../components/home/DeliveryStoriesSection";
-import {
-  LatestNewsSection,
-  type ArticlePreview,
-} from "../components/home/LatestNewsSection";
+import { LatestNewsSection } from "../components/home/LatestNewsSection";
 import { HomeFilterProvider } from "../components/home/HomeFilterContext";
+import { DEFAULT_HOMEPAGE_H1, resolveStorefrontContact } from "@cardealer/core";
 
 export const revalidate = 60;
 
@@ -37,39 +35,6 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-// 🧠 Mental Model: Danh sách bài viết khuyến mãi & cẩm nang mua xe mặc định.
-// Phục vụ hiển thị phân khu khuyến mãi & bài viết nổi bật.
-// Nếu admin tắt công tắc Khu 6 trong Admin Portal, phân khu này sẽ tự động ẩn đi (Graceful Degradation).
-const SAMPLE_PROMOTIONS: ArticlePreview[] = [
-  {
-    id: "promo-1",
-    title: "Bảng Giá Xe Ô Tô Hyundai Mới Nhất Tháng 09/2026 Tại Nghệ An",
-    slug: "bang-gia-xe-hyundai-thang-09-2026",
-    summary:
-      "Tổng hợp chính sách giảm giá niêm yết, ưu đãi 50% - 100% lệ phí trước bạ và quà tặng phụ kiện chính hãng tại đại lý.",
-    thumbnailUrl: "/images/banners/hero-event.webp",
-    publishedAt: "21/09/2026",
-  },
-  {
-    id: "promo-2",
-    title: "Hướng Dẫn Mua Xe Ô Tô Trả Góp Lãi Suất Thấp — Bao Đậu Hồ Sơ 24h",
-    slug: "huong-dan-mua-xe-tra-gop-ngan-hang",
-    summary:
-      "Chi tiết thủ tục vay ngân hàng đến 85% giá trị xe, cách tính tiền lãi hàng tháng và điều kiện nhận xe ngay.",
-    thumbnailUrl: "/images/delivery/delivery-1.webp",
-    publishedAt: "18/09/2026",
-  },
-  {
-    id: "promo-3",
-    title: "Đánh Giá Chi Tiết Hyundai Tucson 2025: Thiết Kế & Trang Bị Đột Phá",
-    slug: "danh-gia-chi-tiet-hyundai-tucson-2025",
-    summary:
-      "Khám phá thế hệ SUV hoàn toàn mới với gói an toàn Hyundai SmartSense và động cơ SmartStream tiết kiệm nhiên liệu.",
-    thumbnailUrl: "/images/cars/tucson.webp",
-    publishedAt: "15/09/2026",
-  },
-];
-
 // 🧠 Mental Model: Trang Chủ Phễu Chuyển Đổi 6 Phân Khu (Homepage Conversion Funnel - `/`).
 // 1. Server-Side Rendering (RSC) nạp song song Promise.all dữ liệu settings, catalog xe và bài viết mới nhất, triệt tiêu CLS = 0.
 // 2. Mọi phân khu đều tuân thủ cơ chế Graceful Degradation: Tự động ẩn nếu bị tắt hoặc rỗng dữ liệu.
@@ -84,21 +49,28 @@ export default async function HomePage() {
       getLatestPromotions(6),
     ]);
 
-  const hotline =
-    settings.contact.hotlineKinhDoanh || settings.site.phone || "0981.234.567";
+  const { hotline } = resolveStorefrontContact(settings);
   const zalo = settings.contact.zaloNumber || hotline;
   const maxFeaturedDisplay = homepage.featuredCars?.maxDisplay ?? 6;
   const limitedFeaturedCars = (featuredCars || []).slice(0, maxFeaturedDisplay);
+  // Đợt ưu đãi đã qua ngày kết thúc: ẩn đồng hồ đếm ngược và nhãn "chỉ còn N suất"
+  const countdown = homepage.heroBanner?.countdown;
+  const isCampaignExpired = Boolean(
+    countdown?.enabled && new Date(countdown.targetDate).getTime() <= Date.now(),
+  );
   const maxNewsDisplay = homepage.latestPromotions?.maxPosts ?? 3;
-  const displayPosts = (
-    latestPosts && latestPosts.length > 0 ? latestPosts : SAMPLE_PROMOTIONS
-  ).slice(0, maxNewsDisplay);
+  // Không có bài viết phù hợp thì LatestNewsSection tự ẩn, không hiện bài mẫu trỏ tới URL 404
+  const displayPosts = latestPosts.slice(0, maxNewsDisplay);
 
   return (
     <div className="w-full bg-white text-slate-900 selection:bg-[#0072CE] selection:text-white min-h-screen">
       {/* Phân Khu 1: Hero Event Banner & Countdown Timer (Có Fallback H1 bảo vệ On-page SEO) */}
       {homepage.heroBanner?.enabled ? (
-        <HeroEventBanner config={homepage.heroBanner} hotline={hotline} />
+        <HeroEventBanner
+          config={homepage.heroBanner}
+          hotline={hotline}
+          isCampaignExpired={isCampaignExpired}
+        />
       ) : (
         <section className="bg-gradient-to-r from-[#002C6C] via-[#003882] to-[#041a3d] text-white py-12 sm:py-16 px-4 sm:px-6 lg:px-8 border-b border-slate-200">
           <div className="max-w-7xl mx-auto space-y-3">
@@ -106,7 +78,7 @@ export default async function HomePage() {
               Đại Lý Ủy Quyền Chính Hãng
             </span>
             <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black text-white tracking-tight uppercase">
-              {settings.site.businessName || settings.site.siteTitle || "Xe Hyundai Vinh"}
+              {settings.site.businessName || settings.site.siteTitle || DEFAULT_HOMEPAGE_H1}
             </h1>
             <p className="text-sm sm:text-base text-slate-200 max-w-2xl leading-relaxed">
               {settings.site.defaultDescription || "Bảng giá xe Hyundai mới nhất 2026, dự toán chi phí lăn bánh và chương trình hỗ trợ trả góp lãi suất ưu đãi."}

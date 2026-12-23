@@ -4,6 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { Calculator, ArrowRight, CheckCircle2, Sparkles, ShieldCheck } from 'lucide-react';
 import { Button } from '@cardealer/ui';
+import { DEFAULT_HOTLINE } from '@cardealer/core';
 import type { RollingEstimateCalloutConfig } from '@cardealer/types';
 import { useHomeFilter } from './HomeFilterContext';
 
@@ -20,7 +21,7 @@ export interface RollingEstimateCalloutBannerProps {
 // 4. Tuân thủ Graceful Degradation: Tự động ẩn nếu admin tắt công tắc bật/tắt.
 export const RollingEstimateCalloutBanner: React.FC<RollingEstimateCalloutBannerProps> = ({
   config,
-  hotline = '0981.234.567',
+  hotline = DEFAULT_HOTLINE,
 }) => {
   const filterContext = useHomeFilter();
 

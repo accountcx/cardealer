@@ -1,3 +1,4 @@
+import { isPromotionExpired } from "@cardealer/core";
 import { apiClient } from "../lib/api-client";
 import type { ArticlePreview } from "../components/home/LatestNewsSection";
 
@@ -63,11 +64,13 @@ export const DEFAULT_NEWS_CATEGORIES: NewsCategoryItem[] = [
 
 // 🧠 Mental Model: Typed Service Layer nạp tin tức, chuyên mục và sitemap bài viết cho Storefront.
 export const postsService = {
+  /** Bài mới nhất cho trang chủ, bỏ qua bài khuyến mãi/bảng giá của tháng đã qua. */
   getLatestPromotions: async (limit = 3): Promise<ArticlePreview[]> => {
     try {
       const data = await apiClient.get<any>(
         "/api/posts",
-        { limit },
+        // Lấy dư để vẫn đủ bài sau khi loại bài đã hết hạn
+        { limit: limit + 12 },
         {
           next: {
             tags: ["posts", "latest-posts"],
@@ -76,7 +79,10 @@ export const postsService = {
         },
       );
 
-      const items: any[] = Array.isArray(data) ? data : data?.data || [];
+      const allItems: any[] = Array.isArray(data) ? data : data?.data || [];
+      const items = allItems
+        .filter((post) => !isPromotionExpired(post))
+        .slice(0, limit);
       if (items.length > 0) {
         return items.map((p) => {
           const dateStr = p.publishedAt || p.createdAt;

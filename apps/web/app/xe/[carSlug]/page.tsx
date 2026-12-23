@@ -6,7 +6,13 @@ import { Sparkles, ChevronRight } from 'lucide-react';
 import { getCarBySlug, getCatalogCars } from '@/services/cars.service';
 import { SmartCarCard } from '@/app/xe/components/SmartCarCard';
 import { getStorefrontSettings } from '@/services/settings.service';
-import { findCarSlugAlias, generateCarJsonLd, sanitizeJsonLd } from '@cardealer/core';
+import {
+  buildCarPageMetadata,
+  findCarSlugAlias,
+  formatCarFullName,
+  generateCarJsonLd,
+  sanitizeJsonLd,
+} from '@cardealer/core';
 import { getSiteUrl } from '@cardealer/env';
 import { BulkSettingsSchema, type CarCatalogItem } from '@cardealer/types';
 import { CarDetailView, type ConsultantInfo } from './components/CarDetailView';
@@ -21,7 +27,8 @@ interface PageProps {
 }
 
 // 🧠 Mental Model: Dynamic SEO Metadata Generator cho trang chi tiết dòng xe (/xe/[carSlug]).
-// Ưu tiên nạp Meta Title, Meta Description & Focus Keyword trực tiếp từ bài viết đánh giá chuyên sâu (car.article).
+// Title/Description lấy từ field SEO riêng của xe (seoTitle/seoDescription), nếu trống thì dùng template theo tên xe.
+// KHÔNG lấy car.article.metaTitle: đó là SEO của bài đánh giá, không phải của trang bán xe.
 // Cố định Canonical URL tuyệt đối tại `/xe/[slug]` nhằm bảo toàn 100% PageRank theo Google Guidelines.
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { carSlug } = await params;
@@ -40,19 +47,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       };
     }
 
-    const title =
-      car.article?.metaTitle ||
-      `Bảng Giá Xe ${car.tenXe} 2026 Lăn Bánh & Ưu Đãi Mới Nhất`;
-    const description =
-      car.article?.metaDescription ||
-      car.article?.tomTat ||
-      car.promotionSummary ||
-      car.moTaChung ||
-      `Đánh giá chi tiết xe ${car.tenXe}, bảng giá niêm yết, dự toán lăn bánh, thông số kỹ thuật và ưu đãi trả góp tốt nhất từ chuyên viên tư vấn bán hàng chính hãng.`;
-
-    const keywords = car.article?.focusKeyword
-      ? [car.article.focusKeyword, car.tenXe, `giá xe ${car.tenXe}`, `đánh giá ${car.tenXe}`]
-      : undefined;
+    const { title, description } = buildCarPageMetadata(car);
+    const carName = formatCarFullName(car.tenXe);
+    const keywords = [`giá xe ${carName}`, `${carName} Vinh`, `${carName} Nghệ An`, `giá lăn bánh ${carName}`];
 
     return {
       title,

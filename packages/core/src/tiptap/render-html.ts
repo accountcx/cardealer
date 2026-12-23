@@ -1,24 +1,20 @@
 import { slugifyVietnamese } from './extractor';
 import { parseTextToTiptapContent } from './markdown-links';
 import { isInternalLink } from '../seo/score';
+import { DEFAULT_HOTLINE, DEFAULT_HOTLINE_DIGITS } from '../contact/storefront-contact';
+import { escapeHtml } from './html-escape';
+import type { PriceCatalogCar } from './price-table';
+import { renderPriceTableBlock } from './render-price-table';
 
 export interface ConvertTiptapOptions {
   hotline?: string;
   rawHotline?: string;
   zalo?: string;
+  /** Danh mục xe hiện hành, dùng để bù các ô giá còn trống trong khối bảng giá. */
+  priceCatalog?: PriceCatalogCar[];
 }
 
-// WHY: Ngăn chặn triệt để Stored XSS (CWE-79) khi render Tiptap JSON AST sang HTML string.
-// Ký tự HTML đặc biệt (&, <, >, ", ') bắt buộc phải được escape trước khi nối chuỗi.
-export function escapeHtml(str: unknown): string {
-  if (typeof str !== 'string') return '';
-  return str
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
+export { escapeHtml };
 
 // WHY: Chặn đứng tấn công Cross-Site Scripting qua pseudo-protocols nguy hiểm: javascript:, data:, vbscript:.
 export function sanitizeSafeUrl(url: unknown, defaultFallback = '#'): string {
@@ -41,8 +37,8 @@ export function convertTiptapToHtml(doc: any, options?: ConvertTiptapOptions): s
   if (typeof doc === 'string') return doc;
   if (!doc.content || !Array.isArray(doc.content)) return '';
 
-  const defaultHotline = options?.hotline || '0981234567';
-  const defaultRawHotline = options?.rawHotline || '0981.234.567';
+  const defaultHotline = options?.hotline || DEFAULT_HOTLINE_DIGITS;
+  const defaultRawHotline = options?.rawHotline || DEFAULT_HOTLINE;
   const defaultZalo = options?.zalo || defaultHotline;
 
   const renderNodes = (nodes: any[]): string => {
@@ -460,91 +456,10 @@ export function convertTiptapToHtml(doc: any, options?: ConvertTiptapOptions): s
             </div>`;
         }
         if (node.type === 'priceTableBlock') {
-          const rawTitle = typeof node.attrs?.title === 'string' ? node.attrs.title.trim() : '';
-          const title = escapeHtml(rawTitle);
-          const prices = (node.attrs?.prices as any[]) || [];
-          let tableHtml = '';
-          if (Array.isArray(prices) && prices.length > 0) {
-            const rows = prices
-              .map((p) => {
-                const rawVersion = p.version || p.name || 'Phiên bản';
-                const version = escapeHtml(rawVersion);
-                const listed = Number(p.listedPrice || p.price || 0);
-                const listedStr = listed > 0 ? `${listed.toLocaleString('vi-VN')} ₫` : 'Liên hệ';
-                const disc = Number(p.discount || 0);
-                const discStr = disc > 0
-                  ? `-${disc.toLocaleString('vi-VN')} ₫`
-                  : '<span class="text-slate-400 font-normal">Liên hệ</span>';
-                const rolling = Number(p.rollingPrice || p.onRoadPriceEstimate || 0);
-                const rollingStr = rolling > 0 ? `${rolling.toLocaleString('vi-VN')} ₫` : 'Liên hệ';
-                const cleanVersionForJs = JSON.stringify(String(rawVersion).slice(0, 100));
-                const targetZaloUrl = defaultZalo.startsWith('http') ? defaultZalo : `https://zalo.me/${defaultZalo}`;
-                const safeZaloUrlForJs = JSON.stringify(targetZaloUrl);
-
-                return `
-                  <tr class="border-b border-slate-100 hover:bg-blue-50/40 transition-colors">
-                    <td class="py-3.5 px-4 font-semibold text-slate-900 text-left align-middle">
-                      <div class="leading-snug">${version}</div>
-                    </td>
-                    <td class="py-3.5 px-4 text-right whitespace-nowrap text-slate-600 font-mono text-sm align-middle">
-                      ${listedStr}
-                    </td>
-                    <td class="py-3.5 px-4 text-right whitespace-nowrap text-emerald-600 font-semibold font-mono text-sm align-middle">
-                      ${discStr}
-                    </td>
-                    <td class="py-3.5 px-4 text-right whitespace-nowrap text-blue-700 font-bold font-mono text-base align-middle">
-                      ${rollingStr}
-                    </td>
-                    <td class="py-3.5 px-4 text-center whitespace-nowrap align-middle">
-                      <button
-                        type="button"
-                        data-version="${version}"
-                        onclick="(function(){var f=document.getElementById('lead-form')||document.querySelector('[data-role=\\'lead-form\\']')||document.querySelector('form');if(f){f.scrollIntoView({behavior:'smooth',block:'center'});var i=f.querySelector('input[type=\\'tel\\'],input[name=\\'phone\\'],input');if(i){setTimeout(function(){i.focus();i.setAttribute('placeholder','Nhận báo giá ' + ${cleanVersionForJs} + '...');},400);}}else{window.open(${safeZaloUrlForJs},'_blank');}})()"
-                        class="inline-flex items-center justify-center px-3.5 py-1.5 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 active:scale-95 rounded-lg shadow-xs hover:shadow transition-all cursor-pointer whitespace-nowrap"
-                        title="Nhận báo giá lăn bánh chi tiết"
-                      >
-                        Báo giá
-                      </button>
-                    </td>
-                  </tr>`;
-              })
-              .join('');
-
-            tableHtml = `
-              <div class="overflow-x-auto my-4 rounded-xl border border-slate-200 shadow-sm bg-white">
-                <table class="w-full text-sm border-collapse">
-                  <thead class="bg-slate-50 border-b border-slate-200 text-xs uppercase font-bold text-slate-700">
-                    <tr>
-                      <th class="py-3.5 px-4 text-left w-[36%] min-w-[200px]">Phiên Bản Xe</th>
-                      <th class="py-3.5 px-4 text-right whitespace-nowrap">Giá Niêm Yết</th>
-                      <th class="py-3.5 px-4 text-right whitespace-nowrap">Ưu Đãi Đại Lý</th>
-                      <th class="py-3.5 px-4 text-right whitespace-nowrap">Giá Lăn Bánh Tạm Tính</th>
-                      <th class="py-3.5 px-4 text-center whitespace-nowrap w-[110px]">Hành Động</th>
-                    </tr>
-                  </thead>
-                  <tbody>${rows}</tbody>
-                </table>
-              </div>`;
-          }
-
-          const headerHtml = title
-            ? `
-              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1 mb-2">
-                <h3 class="text-lg sm:text-xl font-bold text-slate-900 flex items-center gap-2">
-                  ${title}
-                </h3>
-                <span class="text-xs text-blue-700 font-semibold flex items-center gap-1">
-                  <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> Báo giá cập nhật mới nhất
-                </span>
-              </div>`
-            : '';
-
-          return `
-            <div class="my-8 not-prose ignore-toc p-4 sm:p-6 rounded-2xl border border-blue-200/80 bg-blue-50/40 shadow-xs" data-toc="ignore">
-              ${headerHtml}
-              ${tableHtml}
-              <p class="text-xs text-slate-500 mt-2">* Giá lăn bánh tạm tính đã bao gồm VAT, lệ phí trước bạ, biển số và phí đường bộ. Giá thực tế có thể giảm sâu hơn tùy chính sách ưu đãi tháng.</p>
-            </div>`;
+          return renderPriceTableBlock(node.attrs, {
+            zalo: defaultZalo,
+            catalog: options?.priceCatalog,
+          });
         }
         if (node.type === 'leadFormBlock' || node.type === 'inlineQuickForm' || node.type === 'leadForm') {
           return '';

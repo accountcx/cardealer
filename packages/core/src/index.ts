@@ -16,3 +16,7 @@ export * from './scheduler/cron-utils';
 export * from './seo/topic-clusters';
 export * from './seo/bot-guard';
 export * from './seo/indexing-urls';
+export * from './seo/car-metadata';
+export * from './contact/storefront-contact';
+export * from './tiptap/price-table';
+export * from './seo/promotion-expiry';

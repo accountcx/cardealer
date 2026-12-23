@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import type { AutoDealerInfo } from '@cardealer/core';
+import { DEFAULT_HOTLINE, DEFAULT_HOTLINE_DIGITS, type AutoDealerInfo } from '@cardealer/core';
 import { EditorialBlock } from './renderers/EditorialBlocks';
 import { CommercialBlock } from './renderers/CommercialBlocks';
 
@@ -39,8 +39,8 @@ export function PageBlocksRenderer({
   };
   if (!Array.isArray(doc.content) || doc.content.length === 0) return null;
 
-  const defaultHotline = dealerInfo?.telephone || '0981.234.567';
-  const cleanHotline = defaultHotline.replace(/\D/g, '') || '0981234567';
+  const defaultHotline = dealerInfo?.telephone || DEFAULT_HOTLINE;
+  const cleanHotline = defaultHotline.replace(/\D/g, '') || DEFAULT_HOTLINE_DIGITS;
 
   const nodesToRender = doc.content.filter((node) => !excludeTypes.includes(node.type));
   if (nodesToRender.length === 0) return null;

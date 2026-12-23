@@ -5,7 +5,7 @@ import {
   postsService,
   type NewsArticleSummary,
 } from '../../services/posts.service';
-import { FALLBACK_ARTICLES, NewsHubView } from './components/NewsHubView';
+import { NewsHubView } from './components/NewsHubView';
 
 // 🧠 Mental Model: Trang Danh Sách Tin Tức, Bảng Giá & Inbound Hub Storefront (/tin-tuc).
 // - Chuyển hướng vĩnh viễn các URL chuyên mục query cũ (/tin-tuc?category={slug}, ?chuyenMuc={slug})
@@ -111,16 +111,9 @@ export default async function NewsListingPage({ searchParams }: NewsPageProps) {
     notFound();
   }
 
-  // Chỉ sử dụng FALLBACK_ARTICLES khi API không thể kết nối (graceful degradation), không dùng đè lên kết quả lọc rỗng hợp lệ
-  const displayArticles = postsResult.fromApi
-    ? postsResult.articles
-    : currentPage === 1 && !searchQuery && !selectedCategorySlug
-      ? FALLBACK_ARTICLES
-      : [];
-
   return (
     <NewsHubView
-      articles={displayArticles}
+      articles={postsResult.articles}
       categories={categories}
       activeCategory={null}
       searchQuery={searchQuery}

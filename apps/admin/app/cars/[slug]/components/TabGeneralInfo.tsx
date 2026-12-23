@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Image as ImageIcon, X, ExternalLink } from 'lucide-react';
 import { Button, Input } from '@cardealer/ui';
+import { buildCarPageMetadata } from '@cardealer/core';
 import { MediaPickerModal } from '../../../components/MediaPickerModal';
 
 // 🧠 Mental Model: Tab 1 - Thông tin cơ bản dòng xe.
@@ -24,6 +25,10 @@ interface TabGeneralInfoProps {
   setPromotionSummary: (v: string) => void;
   moTaChung: string;
   setMoTaChung: (v: string) => void;
+  seoTitle: string;
+  setSeoTitle: (v: string) => void;
+  seoDescription: string;
+  setSeoDescription: (v: string) => void;
   status: string;
   setStatus: (v: string) => void;
   isFeatured: boolean;
@@ -47,6 +52,10 @@ export function TabGeneralInfo({
   setPromotionSummary,
   moTaChung,
   setMoTaChung,
+  seoTitle,
+  setSeoTitle,
+  seoDescription,
+  setSeoDescription,
   status,
   setStatus,
   isFeatured,
@@ -54,6 +63,9 @@ export function TabGeneralInfo({
 }: TabGeneralInfoProps) {
   const [isMediaPickerOpen, setIsMediaPickerOpen] = useState(false);
   const [isGalleryPickerOpen, setIsGalleryPickerOpen] = useState(false);
+
+  // Hiện đúng nội dung website sẽ tự dùng khi admin để trống
+  const defaultSeo = buildCarPageMetadata({ tenXe: tenXe || 'Hyundai' });
 
   const handleRemoveGalleryImage = (index: number) => {
     setGalleryImages(galleryImages.filter((_, idx) => idx !== index));
@@ -204,6 +216,37 @@ export function TabGeneralInfo({
           className="w-full px-3.5 py-2.5 text-sm bg-slate-900/80 border border-slate-700/60 rounded-lg text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500 transition-colors"
           placeholder="Giới thiệu ngôn ngữ thiết kế, điểm nổi bật của dòng xe..."
         />
+      </div>
+
+      {/* 🔎 SEO riêng cho trang xe, độc lập với SEO của Bài Viết Đánh Giá */}
+      <div className="md:col-span-2 space-y-4 pt-4 border-t border-slate-800">
+        <div>
+          <h3 className="text-xs font-semibold text-slate-200">SEO Trang Xe (Google)</h3>
+          <p className="text-[11px] text-slate-400 mt-0.5">
+            Để trống thì website tự tạo theo tên xe và giá. Khác với Meta Title ở tab Bài Viết Đánh Giá.
+          </p>
+        </div>
+        <Input
+          label={`Tiêu Đề SEO (${seoTitle.length} ký tự, nên dưới 60)`}
+          placeholder={defaultSeo.title}
+          value={seoTitle}
+          maxLength={255}
+          onChange={(e) => setSeoTitle(e.target.value)}
+        />
+        <div>
+          <label htmlFor="carSeoDescription" className="block text-xs font-semibold text-slate-300 mb-1.5">
+            Mô Tả SEO ({seoDescription.length} ký tự, nên dưới 160)
+          </label>
+          <textarea
+            id="carSeoDescription"
+            rows={2}
+            value={seoDescription}
+            maxLength={500}
+            onChange={(e) => setSeoDescription(e.target.value)}
+            className="w-full px-3.5 py-2.5 text-sm bg-slate-900/80 border border-slate-700/60 rounded-lg text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500 transition-colors"
+            placeholder={defaultSeo.description}
+          />
+        </div>
       </div>
 
       {/* 📸 Album Ảnh Thực Tế (Gallery) */}

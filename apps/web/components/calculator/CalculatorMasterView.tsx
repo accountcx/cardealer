@@ -8,6 +8,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Button } from '@cardealer/ui';
+import { DEFAULT_HOTLINE, DEFAULT_ZALO_URL } from '@cardealer/core';
 import SmartCalculator, { type CarItem, type CarVersionItem } from './SmartCalculator';
 import InstallmentEstimatorTab from './InstallmentEstimatorTab';
 
@@ -51,8 +52,8 @@ export default function CalculatorMasterView({
   initialCarSlug,
   initialSegment,
   initialTab = 'rolling',
-  defaultHotline = '0981.234.567',
-  defaultZaloUrl = 'https://zalo.me/0981234567',
+  defaultHotline = DEFAULT_HOTLINE,
+  defaultZaloUrl = DEFAULT_ZALO_URL,
 }: CalculatorMasterViewProps) {
   const searchParams = useSearchParams();
   const targetSlug = searchParams.get('model') || searchParams.get('xe') || searchParams.get('car') || initialCarSlug;

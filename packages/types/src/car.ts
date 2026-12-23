@@ -81,6 +81,8 @@ export const CarSchema = z.object({
   fuelType: z.string().optional().nullable(),
   highlightFeatures: z.array(HighlightFeatureSchema).default([]),
   moTaChung: z.string().optional().nullable(),
+  seoTitle: z.string().max(255).optional().nullable(),
+  seoDescription: z.string().max(500).optional().nullable(),
   isFeatured: z.boolean().default(false),
   status: CarStatusSchema.default('draft'),
   sortOrder: z.number().default(0),

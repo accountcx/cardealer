@@ -20,6 +20,7 @@
 import * as React from 'react';
 import { X, Sparkles, CheckCircle2, Phone, Gift, Loader2 } from 'lucide-react';
 import { Button } from '@cardealer/ui';
+import { DEFAULT_HOTLINE, DEFAULT_HOTLINE_DIGITS } from '@cardealer/core';
 import type { SlideInBannerSettings } from '@cardealer/types';
 import { leadsService } from '../services/leads.service';
 
@@ -39,7 +40,7 @@ export function SlideInBanner({
   postId,
   utmSource = 'slide_in_exit_intent',
   className = '',
-  hotline = '0981.234.567',
+  hotline = DEFAULT_HOTLINE,
   phoneToCall,
 }: SlideInBannerProps) {
   // Trạng thái kích hoạt (sau triggerDelaySeconds, cuộn triggerScrollPercent% hoặc Exit-intent)
@@ -55,7 +56,7 @@ export function SlideInBanner({
   const [errorMessage, setErrorMessage] = React.useState<string>('');
   const [hasInteracted, setHasInteracted] = React.useState<boolean>(false);
 
-  const cleanPhone = (phoneToCall || hotline).replace(/\D/g, '') || '0981234567';
+  const cleanPhone = (phoneToCall || hotline).replace(/\D/g, '') || DEFAULT_HOTLINE_DIGITS;
 
   const badgeText = config?.badgeText || 'Ưu Đãi Tuần Lễ Vàng';
   const title = config?.title || 'Voucher Phụ Kiện 15.000.000đ';

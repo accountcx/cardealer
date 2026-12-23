@@ -77,6 +77,8 @@ describe('SEO Indexing & Canonical Normalization Suite (GSC Coverage Drilldown R
       expect(findCarSlugAlias(carsWithStatus, 'hyundai-santa-fe')).toBe('santa-fe');
       expect(findCarSlugAlias(carsWithStatus, 'hyundai-creta')).toBe('creta');
       expect(findCarSlugAlias(carsWithStatus, 'grandi10')).toBe('grand-i10');
+      expect(findCarSlugAlias(carsWithStatus, 'xe-creta')).toBe('creta');
+      expect(findCarSlugAlias(carsWithStatus, 'hyundai-xe-creta')).toBe('creta');
       expect(findCarSlugAlias(carsWithStatus, 'draft-car')).toBeNull();
       expect(findCarSlugAlias(carsWithStatus, 'ford-everest')).toBeNull();
     });

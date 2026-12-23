@@ -235,6 +235,8 @@ export async function handleCatalogRoutes(
         fuelType: car.fuelType || null,
         highlightFeatures: Array.isArray(car.highlightFeatures) ? car.highlightFeatures : [],
         moTaChung: car.moTaChung,
+        seoTitle: car.seoTitle,
+        seoDescription: car.seoDescription,
         isFeatured: car.isFeatured,
         status: car.status,
         sortOrder: car.sortOrder,

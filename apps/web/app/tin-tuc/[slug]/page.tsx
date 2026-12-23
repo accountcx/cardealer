@@ -48,6 +48,8 @@ import {
   slugifyVietnamese,
   convertTiptapToHtml,
   sanitizeJsonLd,
+  DEFAULT_HOTLINE,
+  DEFAULT_HOTLINE_DIGITS,
 } from '@cardealer/core';
 import { apiClient } from '../../../lib/api-client';
 import { StickyToc } from '../../../components/StickyToc';
@@ -56,6 +58,7 @@ import { SlideInBanner } from '../../../components/SlideInBanner';
 import { EeatAuthorBox } from '../../../components/EeatAuthorBox';
 import { PostShareBar } from '../../../components/PostShareBar';
 import { getStorefrontSettings } from '../../../services/settings.service';
+import { getCatalogCars } from '../../../services/cars.service';
 
 export const revalidate = 60; // Next.js ISR: 60s
 
@@ -228,9 +231,10 @@ export default async function PostDetailPage({ params, searchParams }: PostDetai
   const search = searchParams ? await searchParams : undefined;
   const token = typeof search?.token === 'string' ? search.token : undefined;
 
-  const [post, settings] = await Promise.all([
+  const [post, settings, catalogCars] = await Promise.all([
     getPostBySlug(slug, token),
     getStorefrontSettings(),
+    getCatalogCars(),
   ]);
 
   const postHeadings = post?.noiDung ? extractHeadingsFromTiptap(post.noiDung) : [];
@@ -243,8 +247,8 @@ export default async function PostDetailPage({ params, searchParams }: PostDetai
     settings.contact.hotlineKinhDoanh ||
     settings.contact.sellerPhone ||
     settings.site.phone ||
-    '0981.234.567';
-  const cleanHotline = rawHotline.replace(/\D/g, '') || '0981234567';
+    DEFAULT_HOTLINE;
+  const cleanHotline = rawHotline.replace(/\D/g, '') || DEFAULT_HOTLINE_DIGITS;
 
   const rawZalo =
     post?.author?.phone ||
@@ -265,6 +269,7 @@ export default async function PostDetailPage({ params, searchParams }: PostDetai
       hotline: cleanHotline,
       rawHotline,
       zalo: cleanZalo,
+      priceCatalog: catalogCars,
     });
   }
 
