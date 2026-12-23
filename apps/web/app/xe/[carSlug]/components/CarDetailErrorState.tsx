@@ -1,6 +1,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { AlertCircle, PhoneCall, ArrowLeft } from 'lucide-react';
+import { DEFAULT_HOTLINE } from '@cardealer/core';
 
 interface CarDetailErrorStateProps {
   slug?: string;
@@ -16,7 +17,7 @@ interface CarDetailErrorStateProps {
  */
 export function CarDetailErrorState({
   slug,
-  hotline = '0981.234.567',
+  hotline = DEFAULT_HOTLINE,
 }: CarDetailErrorStateProps) {
   const cleanPhone = hotline.replace(/\D/g, '');
 

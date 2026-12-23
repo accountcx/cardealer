@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { permanentRedirect } from 'next/navigation';
 import { getSiteUrl } from '@cardealer/env';
-import { sanitizeJsonLd } from '@cardealer/core';
+import { resolveStorefrontContact, sanitizeJsonLd } from '@cardealer/core';
 import CalculatorMasterView from '../../components/calculator/CalculatorMasterView';
 import { ModelCalculatorLinks } from '../../components/calculator/ModelCalculatorLinks';
 import { Breadcrumbs } from '../../components/layout/Breadcrumbs';
@@ -59,8 +59,7 @@ export default async function TraGopPage(props: TraGopPageProps) {
     permanentRedirect(buildCalculatorRedirectTarget(matchedCarSlug, 'tra-gop', versionParam));
   }
 
-  const hotline = settings.contact.hotlineKinhDoanh || '0981.234.567';
-  const zaloUrl = settings.contact.sellerZalo || 'https://zalo.me/0981234567';
+  const { hotline, zaloUrl } = resolveStorefrontContact(settings);
   const siteUrl = getSiteUrl();
 
   const jsonLdSchema = {

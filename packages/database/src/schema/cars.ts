@@ -17,6 +17,9 @@ export const cars = pgTable('cars', {
   fuelType: varchar('fuel_type', { length: 50 }),
   highlightFeatures: jsonb('highlight_features').$type<HighlightFeature[]>(),
   moTaChung: text('mo_ta_chung'),
+  // SEO riêng của trang bán xe /xe/[slug]; NULL = dùng template tự sinh. Tách biệt với metaTitle của bài đánh giá.
+  seoTitle: varchar('seo_title', { length: 255 }),
+  seoDescription: varchar('seo_description', { length: 500 }),
   isFeatured: boolean('is_featured').default(false).notNull(),
   status: carStatusEnum('status').default('draft').notNull(),
   sortOrder: integer('sort_order').default(0).notNull(),

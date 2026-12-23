@@ -3,7 +3,7 @@ import Image from 'next/image';
 import { Shield, Truck, Clock, Landmark, PhoneCall, MessageCircle, Star, Award, CheckCircle2, Building2, MapPin } from 'lucide-react';
 import type { SalerShowroomConfig } from '@cardealer/types';
 import { sanitizePhoneNumber, normalizeZaloUrl } from '@cardealer/types';
-import { optimizeCloudinaryUrl } from '@cardealer/core';
+import { DEFAULT_HOTLINE, optimizeCloudinaryUrl } from '@cardealer/core';
 
 export interface SalerProfileSectionProps {
   config: SalerShowroomConfig;
@@ -26,8 +26,8 @@ const COMMITMENT_ICONS: Record<string, React.ElementType> = {
 // 3. Xây dựng niềm tin với khách mua xe qua 4 Cam kết vàng và thông tin liên hệ minh bạch.
 export const SalerProfileSection: React.FC<SalerProfileSectionProps> = ({
   config,
-  hotline = '0981.234.567',
-  zalo = '0981.234.567',
+  hotline = DEFAULT_HOTLINE,
+  zalo = DEFAULT_HOTLINE,
 }) => {
   if (!config || !config.enabled) return null;
 

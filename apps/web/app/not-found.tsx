@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Home, Car, Newspaper, Phone, FileQuestion, ArrowRight } from 'lucide-react';
 import { Button, Card } from '@cardealer/ui';
+import { resolveStorefrontContact } from '@cardealer/core';
 import { getStorefrontSettings } from '../services/settings.service';
 
 export const metadata: Metadata = {
@@ -20,8 +21,7 @@ export const metadata: Metadata = {
 // 3. Giữ chân người dùng với các phễu chuyển đổi chính: Xem Xe, Dự Toán Lăn Bánh, Tin Tức & Hotline.
 export default async function NotFound() {
   const settings = await getStorefrontSettings();
-  const hotline = settings.contact?.hotlineKinhDoanh || settings.site?.phone || '0981.234.567';
-  const cleanPhone = hotline.replace(/[^0-9]/g, '') || '0981234567';
+  const { hotline, hotlineDigits: cleanPhone } = resolveStorefrontContact(settings);
 
   return (
     <main className="min-h-[75vh] flex items-center justify-center px-4 py-16 bg-gradient-to-b from-slate-50 to-slate-100">

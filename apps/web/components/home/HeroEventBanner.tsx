@@ -5,20 +5,26 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { Sparkles, ArrowRight, PhoneCall, Tag } from 'lucide-react';
 import { Button } from '@cardealer/ui';
-import { optimizeCloudinaryUrl } from '@cardealer/core';
+import { DEFAULT_HOMEPAGE_H1, DEFAULT_HOTLINE, optimizeCloudinaryUrl } from '@cardealer/core';
 import type { HeroBannerConfig } from '@cardealer/types';
 import { CountdownTimer } from './CountdownTimer';
 
 export interface HeroEventBannerProps {
   config: HeroBannerConfig;
   hotline?: string;
+  /** Đã qua ngày kết thúc ưu đãi; tính ở server để HTML và client khớp nhau. */
+  isCampaignExpired?: boolean;
 }
 
 // 🧠 Mental Model: Phân khu 1 - Hero Event Banner & Countdown Timer.
 // 1. Áp dụng Graceful Degradation: Nếu config.enabled = false ➡️ return null hoàn toàn.
 // 2. Kích hoạt hiệu ứng visual đẳng cấp: Gradient overlay xanh navy đặc trưng của Hyundai (#002C6C),
 //    tôn vinh hình ảnh sự kiện, tích hợp bộ đếm ngược chuẩn múi giờ và nút CTA kích hoạt Lead Modal.
-export const HeroEventBanner: React.FC<HeroEventBannerProps> = ({ config, hotline = '0981.234.567' }) => {
+export const HeroEventBanner: React.FC<HeroEventBannerProps> = ({
+  config,
+  hotline = DEFAULT_HOTLINE,
+  isCampaignExpired = false,
+}) => {
   if (!config || !config.enabled) return null;
 
   const handleCtaClick = () => {
@@ -113,7 +119,7 @@ export const HeroEventBanner: React.FC<HeroEventBannerProps> = ({ config, hotlin
       <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14 lg:py-16">
         <div className={`max-w-3xl space-y-5 sm:space-y-6 ${containerClasses}`}>
           {/* Huy hiệu số suất ưu đãi còn lại */}
-          {config.remainingSlots.enabled && config.remainingSlots.slotsCount > 0 && (
+          {!isCampaignExpired && config.remainingSlots.enabled && config.remainingSlots.slotsCount > 0 && (
             <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-gradient-to-r from-red-600 to-rose-600 border border-red-400/50 text-white text-xs sm:text-sm font-bold shadow-lg shadow-red-600/40 animate-pulse">
               <Tag className="w-3.5 h-3.5 text-amber-300" />
               <span>{config.remainingSlots.badgeText}</span>
@@ -123,7 +129,7 @@ export const HeroEventBanner: React.FC<HeroEventBannerProps> = ({ config, hotlin
           {/* Tiêu đề chính & Slogan (Fallback an toàn cho SEO không bị rỗng H1) */}
           <div className="space-y-3 sm:space-y-4 w-full">
             <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-white tracking-tight leading-tight uppercase drop-shadow-xl">
-              {config.headline || 'Đại Lý Xe Hyundai Chính Hãng Tại TP. Vinh, Nghệ An'}
+              {config.headline?.trim() || DEFAULT_HOMEPAGE_H1}
             </h1>
             <p className={`text-base sm:text-lg lg:text-xl text-slate-200 font-medium leading-relaxed max-w-2xl drop-shadow ${subheadlineClasses}`}>
               {config.subheadline}
@@ -131,7 +137,7 @@ export const HeroEventBanner: React.FC<HeroEventBannerProps> = ({ config, hotlin
           </div>
 
           {/* Countdown Timer Island */}
-          {config.countdown.enabled && (
+          {!isCampaignExpired && config.countdown.enabled && (
             <div className={`pt-2 w-full flex ${ctaClasses}`}>
               <CountdownTimer
                 targetDate={config.countdown.targetDate}

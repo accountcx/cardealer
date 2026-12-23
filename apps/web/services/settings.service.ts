@@ -1,3 +1,4 @@
+import { replacePlaceholderContacts } from '@cardealer/core';
 import { apiClient } from '../lib/api-client';
 import {
   BulkSettingsSchema,
@@ -28,7 +29,7 @@ export const settingsService = {
       });
 
       if (data) {
-        return BulkSettingsSchema.parse(data);
+        return replacePlaceholderContacts(BulkSettingsSchema.parse(data));
       }
     } catch (err: unknown) {
       console.warn(
@@ -37,7 +38,7 @@ export const settingsService = {
       );
     }
 
-    return BulkSettingsSchema.parse({});
+    return replacePlaceholderContacts(BulkSettingsSchema.parse({}));
   },
 
   /**

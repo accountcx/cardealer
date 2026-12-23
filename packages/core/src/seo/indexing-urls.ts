@@ -25,7 +25,8 @@ export function findExactPublishedCarSlug(
 }
 
 /**
- * Khớp slug dòng xe theo alias phổ biến từ AI/link cũ (vd: `hyundai-santa-fe`, `santafe` -> `santa-fe`, `grandi10` -> `grand-i10`).
+ * Khớp slug dòng xe theo alias phổ biến từ AI/link cũ (vd: `hyundai-santa-fe`, `santafe` -> `santa-fe`, `grandi10` -> `grand-i10`),
+ * và tiền tố `xe-` của URL cũ mà Google còn lưu (vd: `xe-creta` -> `creta`).
  * Chỉ khớp với danh sách xe đã xuất bản (nếu có trường status).
  */
 export function findCarSlugAlias(
@@ -36,7 +37,7 @@ export function findCarSlugAlias(
   const clean = rawSlug.trim().toLowerCase();
   if (!clean) return null;
 
-  const stripped = clean.replace(/^hyundai-/, '');
+  const stripped = clean.replace(/^(?:(?:xe|hyundai)-)+/, '');
   const compact = stripped.replace(/-/g, '');
 
   const publishedCars = cars.filter((car) => !car.status || car.status === 'published');

@@ -92,6 +92,8 @@ export default function CarEditPage() {
   const [traTruocTu, setTraTruocTu] = useState('');
   const [promotionSummary, setPromotionSummary] = useState('');
   const [moTaChung, setMoTaChung] = useState('');
+  const [seoTitle, setSeoTitle] = useState('');
+  const [seoDescription, setSeoDescription] = useState('');
   const [status, setStatus] = useState('published');
   const [isFeatured, setIsFeatured] = useState(false);
 
@@ -139,6 +141,8 @@ export default function CarEditPage() {
           if (carData.traTruocTu) setTraTruocTu(String(carData.traTruocTu));
           if (carData.promotionSummary) setPromotionSummary(carData.promotionSummary);
           if (carData.moTaChung) setMoTaChung(carData.moTaChung);
+          if (carData.seoTitle) setSeoTitle(carData.seoTitle);
+          if (carData.seoDescription) setSeoDescription(carData.seoDescription);
           if (carData.status) setStatus(carData.status);
           if (typeof carData.isFeatured === 'boolean') setIsFeatured(carData.isFeatured);
 
@@ -245,6 +249,8 @@ export default function CarEditPage() {
       traTruocTu: traTruocTu ? Number(traTruocTu) : null,
       promotionSummary: promotionSummary.trim() || null,
       moTaChung: moTaChung.trim() || null,
+      seoTitle: seoTitle.trim() || null,
+      seoDescription: seoDescription.trim() || null,
       status,
       isFeatured,
       highlightFeatures: features,
@@ -459,6 +465,10 @@ export default function CarEditPage() {
                 setPromotionSummary={setPromotionSummary}
                 moTaChung={moTaChung}
                 setMoTaChung={setMoTaChung}
+                seoTitle={seoTitle}
+                setSeoTitle={setSeoTitle}
+                seoDescription={seoDescription}
+                setSeoDescription={setSeoDescription}
                 status={status}
                 setStatus={setStatus}
                 isFeatured={isFeatured}

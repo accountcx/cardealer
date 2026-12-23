@@ -4,7 +4,12 @@ import { notFound, permanentRedirect } from 'next/navigation';
 import Link from 'next/link';
 import { ShieldCheck, Sparkles, ChevronRight, Car, PhoneCall, RefreshCcw } from 'lucide-react';
 import type { CarCatalogItem } from '@cardealer/types';
-import { findCarSlugAlias, sanitizeJsonLd } from '@cardealer/core';
+import {
+  DEFAULT_HOTLINE,
+  findCarSlugAlias,
+  resolveStorefrontContact,
+  sanitizeJsonLd,
+} from '@cardealer/core';
 import { Breadcrumbs } from '@/components/layout/Breadcrumbs';
 import { getCatalogCars } from '@/services/cars.service';
 import { getStorefrontSettings } from '@/services/settings.service';
@@ -116,7 +121,7 @@ export default async function SegmentPage({ params }: SegmentPageProps) {
   }
 
   let allCars: CarCatalogItem[] = [];
-  let contactHotline = '0981.234.567';
+  let contactHotline = DEFAULT_HOTLINE;
 
   try {
     const [fetchedCars, settings] = await Promise.all([
@@ -124,9 +129,7 @@ export default async function SegmentPage({ params }: SegmentPageProps) {
       getStorefrontSettings(),
     ]);
     allCars = fetchedCars;
-    if (settings?.contact?.hotlineKinhDoanh) {
-      contactHotline = settings.contact.hotlineKinhDoanh;
-    }
+    contactHotline = resolveStorefrontContact(settings).hotline;
   } catch (error) {
     console.warn('[SegmentPage] Không thể nạp danh mục xe từ API, fallback mảng rỗng:', error);
   }

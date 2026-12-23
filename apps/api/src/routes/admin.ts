@@ -24,6 +24,12 @@ import { handleAdminAiRoutes } from './admin/ai';
 import { handleAdminAutoPostRoutes } from './admin/auto-posts';
 import { authenticateAdmin, checkPermission } from '../middleware/rbac';
 
+/** Chuỗi rỗng từ form nghĩa là "dùng mặc định", nên lưu NULL thay vì ''. */
+function toNullableText(value: unknown): string | null {
+  const text = typeof value === 'string' ? value.trim() : '';
+  return text || null;
+}
+
 // 🧠 Mental Model: Tuyến đường Quản trị CMS được bảo vệ (Protected Admin Routes).
 // Kiểm tra JWT token từ HttpOnly Cookie hoặc Bearer Header trước khi cho phép thao tác ghi dữ liệu.
 // Thực thi toàn bộ thao tác CRUD cho Dòng xe, Bảng màu Master và Bảng màu Phiên bản (SCHEMA.md).
@@ -137,6 +143,8 @@ export async function handleAdminRoutes(
         where: (t: any, { eq }: any) => (isUuid ? eq(t.id, slugOrId) : eq(t.slug, slugOrId)),
         with: {
           versions: {
+            // WHY: Form admin ghi lại sortOrder theo đúng thứ tự nhận được; thiếu orderBy thì mỗi lần Lưu sẽ xáo thứ tự phiên bản.
+            orderBy: [schema.carVersions.sortOrder],
             with: {
               versionColors: {
                 with: { color: true },
@@ -190,6 +198,8 @@ export async function handleAdminRoutes(
           fuelType: body.fuelType ? String(body.fuelType) : null,
           highlightFeatures: Array.isArray(body.highlightFeatures) ? body.highlightFeatures : [],
           moTaChung: body.moTaChung ? String(body.moTaChung) : null,
+          seoTitle: toNullableText(body.seoTitle),
+          seoDescription: toNullableText(body.seoDescription),
           isFeatured: Boolean(body.isFeatured),
           status: (body.status as 'draft' | 'published' | 'archived') || 'draft',
           sortOrder: body.sortOrder ? Number(body.sortOrder) : 0,
@@ -271,6 +281,8 @@ export async function handleAdminRoutes(
       if (body.fuelType !== undefined) updateData.fuelType = body.fuelType ? String(body.fuelType) : null;
       if (body.highlightFeatures !== undefined) updateData.highlightFeatures = body.highlightFeatures as any;
       if (body.moTaChung !== undefined) updateData.moTaChung = body.moTaChung ? String(body.moTaChung) : null;
+      if (body.seoTitle !== undefined) updateData.seoTitle = toNullableText(body.seoTitle);
+      if (body.seoDescription !== undefined) updateData.seoDescription = toNullableText(body.seoDescription);
       if (body.isFeatured !== undefined) updateData.isFeatured = Boolean(body.isFeatured);
       if (body.status !== undefined) updateData.status = body.status as any;
       if (body.sortOrder !== undefined) updateData.sortOrder = Number(body.sortOrder);
